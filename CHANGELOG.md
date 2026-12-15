@@ -2,6 +2,12 @@
 
 Neueste Einträge oben.
 
+## 2026-12-15 – KI-Plan in CLAUDE.md ausführlich beschrieben
+- Wer: Elias
+- Was: Der Abschnitt "KI-Plan (später, noch nicht bauen)" in der CLAUDE.md ist durch eine vollständige Fassung ersetzt: Stand des Machbarkeitstests und Schwäche der linearen Prognose, Zielbild (automatische Linie "KI-Schätzung", KI-Bericht, Frühwarnsystem, Mustererkennung), wie die Daten zur KI kommen (nur zusammengefasste "Häppchen", Antwort als JSON, Zahlen werden geprüft), Stufe 1 für M5 (Auslöser bei neuen Daten und nächtlich per Vercel Cron, Ergebnis in der Datenbank gespeichert), optionale Stufe 2 (Lernschleife mit Vergleich Prognose gegen Wirklichkeit) und Datenschutz. Am Code, an der Datenbank und an Vercel ist nichts geändert.
+- Warum: Damit das ganze Team (und Claude Code) genau weiß, wie die KI-Prognose in M5 aufgebaut werden soll.
+- Bereiche: `CLAUDE.md`, `CHANGELOG.md`
+
 ## 2026-11-25 – KI-Plan in CLAUDE.md festgehalten
 - Wer: Elias
 - Was: Neuer Abschnitt "KI-Plan (später, noch nicht bauen)" in der CLAUDE.md. Jetzt gibt es nur den Machbarkeitstest (`/ai/analyse` per Button, `gemini-flash-lite-latest`, Analyse-Text). Für M5 geplant: eine eigene KI-Linie im Prognose-Diagramm, die ohne Knopf erscheint, und ein Frühwarnsystem, das sich bei drohenden Engpässen oder auffälligen Ausgaben von selbst meldet. Die normale Prognose bleibt reine Rechnung im Backend, die KI ergänzt sie nur. Am Code ist nichts geändert.
