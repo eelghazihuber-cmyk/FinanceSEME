@@ -75,3 +75,6 @@ Fertig: Login, Konten, Kategorien, Buchungen, Monatsauswertung, einfache Prognos
 
 ### Datenschutz
 - An Google gehen nur zusammengefasste Summen. In der kostenlosen Gemini-Stufe darf Google die Eingaben zur Verbesserung nutzen; in der Doku erwähnen und zum Herzeigen Beispieldaten verwenden.
+
+### Erklärgrafik
+- [docs/ki-prognose-erklaert.html](docs/ki-prognose-erklaert.html): erklärt als Grafik, wie die KI aus Buchungen eine Prognose macht (Anweisung + Daten, Formel gegen KI-Schätzung). Im Browser öffnen.

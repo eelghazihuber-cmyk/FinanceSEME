@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KI-Prognose erklärt</title>
+<meta name="claude:search" content="Erklärgrafik, wie die Finanz-App FinanceSEME ihre KI-Prognose bauen will: unten einzelne Buchungen, darüber die zusammengefassten Häppchen, die Nachricht an die KI und oben die fertige Prognose-Linie mit Bericht. Ein Schichtdiagramm von unten nach oben mit Beispielzahlen und ein Liniendiagramm, das die einfache Formel mit der KI-Schätzung vergleicht.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600;7..72,700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: ein Erklärblatt für Mitschüler und Lehrer, ruhig und genau
+   IDEA eine wissenschaftliche Tafel: Schichten von unten nach oben, Daten werden verdichtet
+   PICTURE der Schichtturm: Buchungen > Häppchen > Nachricht > KI > Prognose, Pfeile beschriftet
+   COLOUR weiß, Tinte, Preußischblau für Daten und Formel, Karmin für die KI
+   TYPE Literata 700 für Titel, Literata für Text
+   LAYOUT Laptop: Turm links breit, Erklärungen rechts daneben; Handy: alles untereinander */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1217);--ink:light-dark(#10131a,#e8eaf0);--mute:light-dark(#5a6170,#9aa2b2);--line:light-dark(#d9dce3,#2a303b);--blue:light-dark(#0b4f8a,#7cb8ff);--red:light-dark(#c1121f,#ff6b72);--blueT:light-dark(#e8f0f8,#16263a);--redT:light-dark(#fbe9ea,#3a1a1e);--card:light-dark(#ffffff,#151a22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Literata,Georgia,serif;overflow-x:clip}
+h1,h2{font-weight:700;letter-spacing:-.02em;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:clamp(24px,3vw,32px)}
+p{margin:0}.mute{color:var(--mute)}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.head{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px 48px;align-items:end}
+.lead{font-size:17px;max-width:60ch}
+.note{font-size:13px;color:var(--mute)}
+@media(max-width:700px){.head{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="band" style="padding-bottom:12px"><div class="wrap head">
+  <h1>Wie die KI aus Buchungen eine Prognose macht</h1>
+  <p class="lead">Von unten nach oben lesen: Unten liegen die einzelnen Buchungen. Das Backend fasst sie zu kleinen Häppchen zusammen, schickt sie als Text an die KI, und oben kommt die Prognose-Linie mit Bericht heraus.</p>
+</div></header>
+
+<style>
+.flowfig{position:relative;height:clamp(640px,80vw,760px);margin-top:8px}
+.flowfig>svg{position:absolute;inset:0;width:100%;height:100%}
+.flow{stroke-dasharray:4 8;animation:run 1.6s linear infinite}
+@keyframes run{to{stroke-dashoffset:-12}}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin-top:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-1px;margin-right:6px}
+.steps{display:none;margin:10px 0 0;padding-left:20px;font-size:14px}
+@media(max-width:600px){.steps{display:block}}
+</style>
+<section class="band" style="padding-top:8px;padding-bottom:8px"><div class="wrap">
+  <div class="flowfig"><svg id="flow" role="img" aria-label="Viele kleine Kästchen für einzelne Buchungen laufen in Linien zu größeren Blöcken pro Monat und Kategorie zusammen, diese zu einer Nachricht, die an die KI geht, die oben die Prognose mit Bericht liefert"></svg></div>
+  <div class="legend"><span><i style="background:var(--blue)"></i>Lebensmittel</span><span><i style="background:color-mix(in srgb,var(--blue) 45%,var(--bg))"></i>Freizeit</span><span><i style="background:var(--red)"></i>Geschenke</span><span><i style="background:var(--ink)"></i>Miete</span></div>
+  <ol class="steps"><li>Einzelne Buchungen</li><li>Häppchen pro Monat und Kategorie</li><li>Eine Nachricht als Text</li><li>KI erkennt Muster</li><li>Prognose-Linie und Bericht</li></ol>
+  <p class="note" style="margin-top:14px">Darunter dasselbe Schritt für Schritt im Detail.</p>
+</div></section>
+
+<style>
+.tower{display:grid;grid-template-columns:minmax(0,1fr);gap:0}
+.layer{display:grid;grid-template-columns:150px minmax(0,1fr) minmax(0,300px);gap:20px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:18px 20px;background:var(--card)}
+.layer.ki{border-color:var(--red);background:var(--redT)}
+.layer.data{background:var(--blueT);border-color:color-mix(in srgb,var(--blue) 40%,var(--line))}
+.tag{font-weight:700;font-size:17px;line-height:1.2}
+.tag small{display:block;font-weight:400;font-size:13px;color:var(--mute);margin-top:4px}
+.why{font-size:15px;color:var(--mute)}
+.why b{color:var(--ink)}
+.arrow{display:flex;align-items:center;gap:12px;padding:6px 0 6px 64px;font-size:14px;color:var(--mute)}
+.arrow svg{flex:none;width:22px;height:40px;color:var(--blue)}
+.arrow.k svg{color:var(--red)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);border-radius:6px;padding:5px 9px;font-size:13px;background:var(--bg);white-space:nowrap}
+.chip b{font-variant-numeric:tabular-nums}
+.chip.out b{color:var(--red)}.chip.in b{color:var(--blue)}
+.grid3{display:grid;grid-template-columns:max-content repeat(3,minmax(0,1fr));gap:4px 10px;font-size:13px;align-items:center}
+.grid3 .h{color:var(--mute)}
+.bar{height:10px;border-radius:3px;background:var(--blue);opacity:.85}
+.bar.gift{background:var(--red)}
+.msg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;font-size:13px}
+.box{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--bg)}
+.box h3{margin:0 0 4px;font-size:14px}
+.find{display:grid;gap:6px;font-size:14px}
+.find span{display:block}
+.find i{font-style:normal;font-weight:700;color:var(--red)}
+.mini{position:relative;height:170px}.mini svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{paint-order:stroke;stroke:var(--card);stroke-width:4px}
+@media(max-width:900px){.layer{grid-template-columns:120px minmax(0,1fr)}.layer .why{grid-column:1/-1}}
+@media(max-width:600px){.layer{grid-template-columns:minmax(0,1fr)}.arrow{padding-left:14px}.msg{grid-template-columns:minmax(0,1fr)}}
+</style>
+<main class="band" style="padding-top:12px"><div class="wrap">
+<p class="note" style="margin-bottom:12px">Alle Zahlen sind Beispielwerte.</p>
+<div class="tower" aria-label="Schichtdiagramm: Buchungen werden zu Häppchen, dann zur Nachricht, die KI erkennt Muster und liefert Prognose und Bericht">
+
+  <section class="layer ki">
+    <div class="tag">5 · Prognose-Seite<small>was man in der App sieht</small></div>
+    <div>
+      <div class="mini"><svg id="mini" role="img" aria-label="Kleines Diagramm: gerade Formel-Linie und gebogene KI-Linie"></svg></div>
+      <p style="font-size:14px;margin-top:6px"><b>Bericht:</b> „Die Geschenke im Dezember waren einmalig. Nach Silvester gibst du meist weniger aus, darum steigt dein Konto im Jänner stärker.“</p>
+    </div>
+    <p class="why"><b>Kein Button.</b> Die KI-Linie erscheint automatisch neben der normalen Linie, der Bericht steht direkt darunter.</p>
+  </section>
+
+  <div class="arrow k"><svg viewBox="0 0 22 40" aria-hidden="true"><path d="M11 38V6M3 13l8-9 8 9" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>Antwort als JSON: Punkte für die Linie + Text</div>
+
+  <section class="layer ki">
+    <div class="tag">4 · KI (Gemini)<small>liest und deutet</small></div>
+    <div class="find">
+      <span><i>fix:</i> Miete 650 € und Netflix laufen weiter</span>
+      <span><i>Ausnahme:</i> Geschenke 480 € im Dezember kommen nicht wieder</span>
+      <span><i>Muster:</i> nach teuren Monaten wird weniger ausgegeben</span>
+    </div>
+    <p class="why">Die KI <b>holt sich nichts selbst</b> und hat <b>kein Gedächtnis</b>. Sie kennt nur, was in der Nachricht steht, plus ihr Allgemeinwissen (Dezember = Weihnachten).</p>
+  </section>
+
+  <div class="arrow"><svg viewBox="0 0 22 40" aria-hidden="true"><path d="M11 38V6M3 13l8-9 8 9" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>als JSON über HTTPS, mit API-Schlüssel</div>
+
+  <section class="layer">
+    <div class="tag">3 · Nachricht<small>ein Objekt, nur Text</small></div>
+    <div class="msg">
+      <div class="box"><h3>Anweisung (immer gleich)</h3>„Du bist das Prognose-System von FinanceSEME. Erkenne Fixkosten, Ausnahmen und Muster. Schätze den Kontostand. Begründe jedes Muster. Erfinde nichts.“</div>
+      <div class="box"><h3>Daten (jedes Mal neu)</h3>Die Häppchen von Schicht 2, als Text eingesetzt wie in einen Serienbrief.</div>
+    </div>
+    <p class="why">Dazu kommen <b>Einstellungen</b>: Modell, maximale Länge, Zeitlimit. Die liest die KI nicht, die gelten für Googles Server.</p>
+  </section>
+
+  <div class="arrow"><svg viewBox="0 0 22 40" aria-hidden="true"><path d="M11 38V6M3 13l8-9 8 9" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>wird als Text in die Nachricht geschrieben</div>
+
+  <section class="layer data">
+    <div class="tag">2 · Häppchen<small>das Backend rechnet vor</small></div>
+    <div>
+      <div class="grid3" id="hp"></div>
+      <div class="chips" style="margin-top:10px"><span class="chip">wiederkehrend: Miete am 1.</span><span class="chip">Gehalt am 25.</span><span class="chip">Netflix am 5.</span><span class="chip">Kontostand heute 1.850 €</span></div>
+    </div>
+    <p class="why">Der <b>Code rechnet</b>, die KI deutet. So muss die KI nicht hunderte Zahlen addieren und verrechnet sich nicht.</p>
+  </section>
+
+  <div class="arrow"><svg viewBox="0 0 22 40" aria-hidden="true"><path d="M11 38V6M3 13l8-9 8 9" fill="none" stroke="currentColor" stroke-width="2.5"/></svg>zusammenzählen pro Monat und Kategorie</div>
+
+  <section class="layer">
+    <div class="tag">1 · Einzelne Buchungen<small>in der Datenbank (Supabase)</small></div>
+    <div class="chips" id="tx"></div>
+    <p class="why">Hunderte Zeilen. Gehen <b>nie einzeln</b> an die KI, und auch keine Namen oder E-Mail-Adressen.</p>
+  </section>
+
+</div></div></main>
+
+<style>
+.cmp{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px 48px;align-items:start}
+.fig{position:relative;min-height:320px;margin-top:16px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.key{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px;margin-top:10px}
+.key span::before{content:"";display:inline-block;width:22px;height:0;border-top:3px solid;vertical-align:middle;margin-right:6px}
+.key .f::before{border-color:var(--blue);border-top-style:dashed}.key .k::before{border-color:var(--red)}.key .e::before{border-color:var(--ink)}
+.side p+p{margin-top:12px}
+@media(max-width:800px){.cmp{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" style="border-top:1px solid var(--line)"><div class="wrap cmp">
+  <div>
+    <h2>Die Formel zieht Weihnachten mit, die KI rechnet es heraus</h2>
+    <div class="fig"><svg id="big" role="img" aria-label="Kontostand September bis Dezember, danach Formel-Prognose als gerade Linie und KI-Prognose als Kurve, die höher liegt"></svg></div>
+    <div class="key"><span class="e">echter Verlauf</span><span class="f">Formel: Durchschnitt 3 Monate</span><span class="k">KI-Schätzung</span></div>
+  </div>
+  <div class="side">
+    <p><b>Formel (heute in der App):</b> Einnahmen und Ausgaben der letzten 3 Monate zusammen, durch 3 geteilt, jeden Monat gleich weitergerechnet. Die teuren Geschenke im Dezember stecken im Durchschnitt, darum wird die Zukunft zu schlecht geschätzt. Ergebnis: eine gerade Linie.</p>
+    <p><b>KI (Plan für M5):</b> erkennt die Geschenke als Ausnahme, plant Fixkosten zu ihrem Termin ein und berücksichtigt Muster wie „nach Silvester weniger Ausgaben“. Ergebnis: eine Kurve, mit Begründung im Bericht.</p>
+    <p class="mute" style="font-size:14px">Je länger jemand die App nutzt, desto mehr Muster findet die KI. Ein Muster wie „nach dem Geburtstag“ braucht mehrere Geburtstage in den Daten.</p>
+  </div>
+</div></section>
+
+<script>
+{
+const tx=[["01.12.","Miete",-650],["03.12.","SPAR",-42.1],["05.12.","Netflix",-13.99],["09.12.","Kino",-24],["12.12.","Geschenk",-120],["14.12.","BILLA",-61.4],["18.12.","Geschenk",-210],["20.12.","Restaurant",-58],["22.12.","Geschenk",-150],["25.12.","Gehalt",1700],["28.12.","HOFER",-38.5]];
+const eur=v=>(v<0?"−":"+")+Math.abs(v).toLocaleString("de-AT",{minimumFractionDigits:2,maximumFractionDigits:2})+" €";
+document.getElementById("tx").innerHTML=tx.map(t=>`<span class="chip ${t[2]<0?"out":"in"}">${t[0]} ${t[1]} <b>${eur(t[2])}</b></span>`).join("")+`<span class="chip">… und viele mehr</span>`;
+
+const cats=[["Lebensmittel",[410,395,520]],["Freizeit",[180,210,260]],["Geschenke",[0,40,480]],["Miete",[650,650,650]]];
+const mx=650;
+document.getElementById("hp").innerHTML=`<span></span><span class="h">Okt</span><span class="h">Nov</span><span class="h">Dez</span>`+cats.map(c=>`<span>${c[0]}</span>`+c[1].map(v=>`<span title="${v} €"><div class="bar${c[0]==="Geschenke"?" gift":""}" style="width:${Math.max(3,v/mx*100)}%"></div><span style="font-size:12px;font-variant-numeric:tabular-nums">${v} €</span></span>`).join("")).join("");
+
+const hist=[["Sep",1195],["Okt",1655],["Nov",2060],["Dez",1850]];
+const form=[["Dez",1850],["Jän",2068],["Feb",2287],["Mär",2505]];
+const ki=[["Dez",1850],["Jän",2330],["Feb",2740],["Mär",3150]];
+const months=["Sep","Okt","Nov","Dez","Jän","Feb","Mär"];
+
+const chart=(s,small)=>{
+  const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
+  const L=small?8:48,R=small?40:56,T=small?14:20,B=small?22:32;
+  const x=m=>L+months.indexOf(m)*(W-L-R)/(months.length-1);
+  const lo=1000,hi=3300,y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+  const pts=a=>a.map(p=>`${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(" ");
+  const sm=a=>{let d=`M${x(a[0][0])},${y(a[0][1])}`;for(let i=1;i<a.length;i++){const x0=x(a[i-1][0]),y0=y(a[i-1][1]),x1=x(a[i][0]),y1=y(a[i][1]),c=(x1-x0)/2;d+=` C${x0+c},${y0} ${x1-c},${y1} ${x1},${y1}`}return d};
+  let g="";
+  if(!small){for(const v of [1000,2000,3000]){g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end" font-size="13" fill="var(--mute)">${v.toLocaleString("de-AT")} €</text>`}}
+  const step=small||W<520?2:1;
+  months.forEach((m,i)=>{if(i%step===0||m==="Dez")g+=`<text x="${x(m)}" y="${H-6}" text-anchor="middle" font-size="${small?11:13}" fill="var(--mute)">${m}</text>`});
+  g+=`<line x1="${x("Dez")}" x2="${x("Dez")}" y1="${T}" y2="${H-B}" stroke="var(--mute)" stroke-dasharray="2 4"/>`;
+  if(!small)g+=`<text x="${x("Dez")+6}" y="${T+12}" font-size="13" fill="var(--mute)">heute</text>`;
+  g+=`<polyline points="${pts(hist)}" fill="none" stroke="var(--ink)" stroke-width="2.5"/>`;
+  g+=`<polyline points="${pts(form)}" fill="none" stroke="var(--blue)" stroke-width="2.5" stroke-dasharray="7 6"/>`;
+  g+=`<path d="${sm(ki)}" fill="none" stroke="var(--red)" stroke-width="3"/>`;
+  g+=hist.map(p=>`<circle cx="${x(p[0])}" cy="${y(p[1])}" r="${small?2.5:3.5}" fill="var(--ink)"/>`).join("");
+  const e1=ki.at(-1),e2=form.at(-1);
+  g+=`<text x="${x(e1[0])+6}" y="${y(e1[1])+4}" font-size="${small?11:13}" fill="var(--red)" font-weight="700">${small?"KI":e1[1].toLocaleString("de-AT")+" €"}</text>`;
+  g+=`<text x="${x(e2[0])+6}" y="${y(e2[1])+4}" font-size="${small?11:13}" fill="var(--blue)" font-weight="700">${small?"Formel":e2[1].toLocaleString("de-AT")+" €"}</text>`;
+  if(!small&&W>=520)g+=`<text x="${x("Dez")}" y="${y(1850)+24}" text-anchor="middle" font-size="13" fill="var(--mute)">Geschenke drücken den Dezember</text>`;
+  s.innerHTML=g;
+};
+const catCol=["var(--blue)","color-mix(in srgb,var(--blue) 45%,var(--bg))","var(--red)","var(--ink)"];
+const counts=[[5,3,0,1],[5,3,1,1],[6,3,3,1]];
+const mNames=["Okt","Nov","Dez"];
+const flow=s=>{
+  const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
+  const narrow=W<600,pad=4,LW=narrow?30:190,x0=pad+LW,x1=W-pad,CW=x1-x0,cx=x0+CW/2;
+  const resY=6,resH=78,kiY=resY+resH+50,kiH=46,msgY=kiY+kiH+50,msgH=62;
+  const sqBot=H-30,sqRows=2,gap=narrow?10:28,gw=(CW-2*gap)/3,cols=7;
+  const sq=Math.min(16,(gw-(cols-1)*4)/cols),sqTop=sqBot-sqRows*sq-(sqRows-1)*4;
+  const blkBase=sqTop-(narrow?120:140),hMax=narrow?70:90,blkTop=blkBase-hMax;
+  let g="",lines="",nodes="";
+  const lab=(y,n,t,sub)=>{if(narrow){g+=`<circle cx="${pad+12}" cy="${y}" r="11" fill="none" stroke="var(--mute)"/><text x="${pad+12}" y="${y+4}" text-anchor="middle" font-size="13" fill="var(--mute)">${n}</text>`}else{g+=`<text x="${pad}" y="${y-2}" font-size="15" font-weight="700" fill="var(--ink)">${n} · ${t}</text><text x="${pad}" y="${y+17}" font-size="13" fill="var(--mute)">${sub}</text>`}};
+  const curve=(xa,ya,xb,yb,col,w,op,cls)=>`<path class="${cls||""}" d="M${xa.toFixed(1)},${ya.toFixed(1)} C${xa.toFixed(1)},${((ya+yb)/2).toFixed(1)} ${xb.toFixed(1)},${((ya+yb)/2).toFixed(1)} ${xb.toFixed(1)},${yb.toFixed(1)}" fill="none" stroke="${col}" stroke-width="${w}" opacity="${op}"/>`;
+  const bw=(gw-3*6)/4,blocks=[];
+  mNames.forEach((m,mi)=>{
+    const gx=x0+mi*(gw+gap);
+    cats.forEach((c,ci)=>{
+      const v=c[1][mi],h=Math.max(3,v/650*hMax),bx=gx+ci*(bw+6);
+      blocks.push({x:bx+bw/2,top:blkBase-h});
+      nodes+=`<rect x="${bx.toFixed(1)}" y="${(blkBase-h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${catCol[ci]}"/>`;
+      if(!narrow&&W>=760)nodes+=`<text x="${(bx+bw/2).toFixed(1)}" y="${(blkBase-h-6).toFixed(1)}" text-anchor="middle" font-size="12" fill="var(--mute)">${v}</text>`;
+    });
+    nodes+=`<text x="${(gx+gw/2).toFixed(1)}" y="${blkBase+18}" text-anchor="middle" font-size="13" fill="var(--mute)">${m}</text>`;
+    let k=0;
+    counts[mi].forEach((n,ci)=>{for(let j=0;j<n;j++){
+      const col=k%cols,row=Math.floor(k/cols),sx=gx+(gw-(cols*sq+(cols-1)*4))/2+col*(sq+4),sy=sqTop+row*(sq+4);
+      nodes+=`<rect x="${sx.toFixed(1)}" y="${sy.toFixed(1)}" width="${sq.toFixed(1)}" height="${sq.toFixed(1)}" rx="2" fill="${catCol[ci]}"/>`;
+      const b=blocks[mi*4+ci];
+      lines+=curve(sx+sq/2,sy,b.x,blkBase,catCol[ci],1.3,.5);
+      k++;}});
+  });
+  const mx0=x0+CW*0.08,mw=CW*0.84,half=mw/2;
+  blocks.forEach((b,i)=>{const tx=mx0+half+12+(i/(blocks.length-1))*(half-24);lines+=curve(b.x,b.top,tx,msgY+msgH,"var(--blue)",1.4,.55,"flow")});
+  nodes+=`<rect x="${mx0}" y="${msgY}" width="${half-4}" height="${msgH}" rx="8" fill="var(--card)" stroke="var(--line)"/><rect x="${mx0+half+4}" y="${msgY}" width="${half-4}" height="${msgH}" rx="8" fill="var(--blueT)" stroke="var(--blue)"/>`;
+  nodes+=`<text x="${mx0+half/2}" y="${msgY+26}" text-anchor="middle" font-size="${narrow?13:14}" font-weight="700" fill="var(--ink)">Anweisung</text><text x="${mx0+half/2}" y="${msgY+45}" text-anchor="middle" font-size="13" fill="var(--mute)">immer gleich</text>`;
+  nodes+=`<text x="${mx0+half*1.5}" y="${msgY+26}" text-anchor="middle" font-size="${narrow?13:14}" font-weight="700" fill="var(--blue)">Daten als Text</text><text x="${mx0+half*1.5}" y="${msgY+45}" text-anchor="middle" font-size="13" fill="var(--mute)">jedes Mal neu</text>`;
+  const kw=Math.min(240,CW*0.6);
+  lines+=`<path class="flow" d="M${cx},${msgY} L${cx},${kiY+kiH}" stroke="var(--red)" stroke-width="2.5"/>`;
+  if(!narrow)nodes+=`<text x="${cx+12}" y="${msgY-20}" font-size="13" fill="var(--mute)">als JSON an Gemini</text>`;
+  nodes+=`<rect x="${cx-kw/2}" y="${kiY}" width="${kw}" height="${kiH}" rx="23" fill="var(--red)"/><text x="${cx}" y="${kiY+29}" text-anchor="middle" font-size="15" font-weight="700" fill="#fff" style="stroke:none">KI erkennt Muster</text>`;
+  const rw=Math.min(360,CW);
+  lines+=`<path class="flow" d="M${cx},${kiY} L${cx},${resY+resH}" stroke="var(--red)" stroke-width="2.5"/>`;
+  if(!narrow)nodes+=`<text x="${cx+12}" y="${kiY-20}" font-size="13" fill="var(--mute)">Punkte + Bericht zurück</text>`;
+  const rx=cx-rw/2;
+  nodes+=`<rect x="${rx}" y="${resY}" width="${rw}" height="${resH}" rx="10" fill="var(--redT)" stroke="var(--red)"/>`;
+  const px=i=>rx+16+i*(rw*0.5-24)/6,py=v=>resY+resH-14-(v-1000)/2300*(resH-28);
+  const hp=[1195,1655,2060,1850],kp=[1850,2330,2740,3150],fp=[1850,2068,2287,2505];
+  nodes+=`<polyline points="${hp.map((v,i)=>px(i)+","+py(v)).join(" ")}" fill="none" stroke="var(--ink)" stroke-width="2"/><polyline points="${fp.map((v,i)=>px(i+3)+","+py(v)).join(" ")}" fill="none" stroke="var(--blue)" stroke-width="2" stroke-dasharray="5 4"/><polyline points="${kp.map((v,i)=>px(i+3)+","+py(v)).join(" ")}" fill="none" stroke="var(--red)" stroke-width="2.5"/>`;
+  nodes+=`<text x="${rx+rw*0.5+8}" y="${resY+32}" font-size="${narrow?13:14}" font-weight="700" fill="var(--ink)">Prognose-Linie</text><text x="${rx+rw*0.5+8}" y="${resY+52}" font-size="${narrow?13:14}" fill="var(--ink)">+ Bericht</text>`;
+  lab(resY+resH/2,5,"Prognose-Seite","Linie + Bericht, ohne Button");
+  lab(kiY+kiH/2,4,"KI (Gemini)","liest und deutet");
+  lab(msgY+msgH/2,3,"Eine Nachricht","nur Text");
+  lab(blkBase-hMax/2,2,"Häppchen","pro Monat und Kategorie");
+  lab(sqTop+(sqBot-sqTop)/2,1,"Einzelne Buchungen","jedes Kästchen = eine Buchung");
+  s.innerHTML=lines+nodes+g;
+};
+const big=document.getElementById("big"),mini=document.getElementById("mini"),fl=document.getElementById("flow");
+const draw=()=>{chart(big,false);chart(mini,true);flow(fl)};
+const ro=new ResizeObserver(draw);ro.observe(big);ro.observe(mini);ro.observe(fl);
+draw();
+}
+</script>
+</body>
+</html>

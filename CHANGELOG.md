@@ -2,6 +2,12 @@
 
 Neueste Einträge oben.
 
+## 2026-12-15 – Erklärgrafik zum KI-Plan
+- Wer: Elias
+- Was: Neue Seite `docs/ki-prognose-erklaert.html`, die den KI-Plan als Grafik erklärt. Im KI-Plan der CLAUDE.md ist sie unter "Erklärgrafik" verlinkt. Am Code, an der Datenbank und an Vercel ist nichts geändert.
+- Warum: Damit man den Plan im Team und bei der Präsentation schnell verstehen und herzeigen kann.
+- Bereiche: `docs/ki-prognose-erklaert.html`, `CLAUDE.md`, `CHANGELOG.md`
+
 ## 2026-12-15 – KI-Plan in CLAUDE.md ausführlich beschrieben
 - Wer: Elias
 - Was: Der Abschnitt "KI-Plan (später, noch nicht bauen)" in der CLAUDE.md ist durch eine vollständige Fassung ersetzt: Stand des Machbarkeitstests und Schwäche der linearen Prognose, Zielbild (automatische Linie "KI-Schätzung", KI-Bericht, Frühwarnsystem, Mustererkennung), wie die Daten zur KI kommen (nur zusammengefasste "Häppchen", Antwort als JSON, Zahlen werden geprüft), Stufe 1 für M5 (Auslöser bei neuen Daten und nächtlich per Vercel Cron, Ergebnis in der Datenbank gespeichert), optionale Stufe 2 (Lernschleife mit Vergleich Prognose gegen Wirklichkeit) und Datenschutz. Am Code, an der Datenbank und an Vercel ist nichts geändert.
