@@ -59,6 +59,8 @@ export const api = {
 
   // KI-Analyse (Machbarkeitstest)
   getAiAnalyse: () => request("/ai/analyse"),
+  // KI-Prognose: Kontostand am Ende der nächsten 3 Monate + Bericht + Warnungen
+  getAiForecast: () => request("/ai/forecast"),
 
   // Planung (Phase 5)
   getRecurring: notYet,

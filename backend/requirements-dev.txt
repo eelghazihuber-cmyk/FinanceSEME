@@ -1,0 +1,4 @@
+# Nur für die Entwicklung (Tests), nicht für Vercel
+-r requirements.txt
+pytest
+httpx

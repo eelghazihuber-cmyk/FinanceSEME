@@ -173,6 +173,20 @@ class Shortfall(BaseModel):
     buffer: Decimal
 
 
+# ---------- KI-Prognose ----------
+class AiForecastMonth(BaseModel):
+    month: str  # "YYYY-MM", Kontostand am Monatsende
+    balance: Decimal
+
+
+class AiForecast(BaseModel):
+    """Geprüfte Antwort der KI: geschätzter Kontostand für die nächsten 3 Monate."""
+
+    months: list[AiForecastMonth]
+    bericht: str
+    warnungen: list[str]
+
+
 class ImportResult(BaseModel):
     imported: int
     skipped: int

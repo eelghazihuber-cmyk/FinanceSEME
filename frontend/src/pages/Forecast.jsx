@@ -1,15 +1,22 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client.js";
+import { useSession } from "../auth.jsx";
 import LiquidityChart from "../components/LiquidityChart.jsx";
+import { cachedAiForecast, loadAiForecast, monthEnd } from "../lib/aiForecast.js";
 import { euro } from "../lib/format.js";
 
 export default function Forecast() {
+  const session = useSession();
+  const userId = session?.user?.id;
   const [months, setMonths] = useState(6);
   const [buffer, setBuffer] = useState(500);
   const [points, setPoints] = useState([]);
   const [shortfalls, setShortfalls] = useState([]);
   const [error, setError] = useState(null);
+  // KI-Schätzung: { loading } | { data, savedAt } | { error }
+  const [ai, setAi] = useState(() => (userId && cachedAiForecast(userId)) || { loading: true });
 
+  // Normale Prognose: sofort laden, unabhängig von der KI
   useEffect(() => {
     Promise.all([api.getForecast(months), api.getShortfalls(buffer, months)])
       .then(([p, s]) => {
@@ -19,6 +26,18 @@ export default function Forecast() {
       })
       .catch((e) => setError(e.message));
   }, [months, buffer]);
+
+  // KI-Schätzung: automatisch danach laden (aus dem Speicher, wenn jünger als 24 Stunden)
+  const loadAi = (force = false) => {
+    if (!userId) return;
+    setAi((old) => ({ ...old, loading: true }));
+    loadAiForecast(userId, { force })
+      .then(setAi)
+      .catch((e) => setAi({ error: e.message }));
+  };
+  useEffect(() => loadAi(), [userId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const aiPoints = ai.data?.months.map((m) => ({ day: monthEnd(m.month), balance: m.balance })) ?? [];
 
   return (
     <>
@@ -41,7 +60,7 @@ export default function Forecast() {
             <input type="number" step="50" min="0" value={buffer} onChange={(e) => setBuffer(Number(e.target.value))} />
           </label>
         </div>
-        <LiquidityChart points={points} buffer={buffer} />
+        <LiquidityChart points={points} buffer={buffer} aiPoints={aiPoints} />
         {shortfalls.length > 0 ? (
           <p className="error">
             Achtung: Am {new Date(shortfalls[0].day).toLocaleDateString("de-AT")} fällt der Kontostand voraussichtlich auf{" "}
@@ -50,8 +69,52 @@ export default function Forecast() {
         ) : (
           <p className="muted">Kein Engpass unter {euro(buffer)} in den nächsten {months} Monaten erwartet.</p>
         )}
-        <p className="muted small">Machbarkeitsstudie: Fixkosten, Budgets und Szenarien kommen in Phase 5 dazu.</p>
+        <p className="muted small">
+          Prognose: Durchschnitt der letzten 3 Monate fortgeschrieben. KI-Schätzung: Kontostand am Ende der nächsten 3 Monate,
+          geschätzt von Google Gemini aus Monatssummen. Ohne Gewähr.
+        </p>
       </section>
+
+      <AiReport ai={ai} onReload={() => loadAi(true)} />
     </>
+  );
+}
+
+function AiReport({ ai, onReload }) {
+  const reload = (
+    <button className="link" onClick={onReload} disabled={ai.loading}>
+      KI neu berechnen
+    </button>
+  );
+
+  return (
+    <section className="card">
+      <h2>KI-Schätzung</h2>
+      {ai.loading && <p className="muted">KI rechnet …</p>}
+      {!ai.loading && ai.error && (
+        <p className="muted small">
+          Die KI-Schätzung ist gerade nicht verfügbar ({ai.error}). Die normale Prognose oben gilt weiter. {reload}
+        </p>
+      )}
+      {ai.data && (
+        <>
+          <p style={{ whiteSpace: "pre-wrap" }}>{ai.data.bericht}</p>
+          {ai.data.warnungen.length > 0 && (
+            <ul>
+              {ai.data.warnungen.map((w) => (
+                <li key={w} className="error">
+                  {w}
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="muted small">
+            {ai.data.months.map((m) => `${m.month}: ${euro(m.balance)}`).join(" · ")}
+            <br />
+            Stand {new Date(ai.savedAt).toLocaleString("de-AT", { dateStyle: "short", timeStyle: "short" })} · {reload}
+          </p>
+        </>
+      )}
+    </section>
   );
 }

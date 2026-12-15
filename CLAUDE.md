@@ -29,9 +29,14 @@ Abgabe: 15.04.2027. Antworte auf Deutsch, einfach und kurz.
 ## Befehle
 - Backend: `cd backend`, `.venv\Scripts\activate`, `uvicorn app.main:app --reload` (Doku: http://localhost:8000/docs)
 - Frontend: `cd frontend`, `npm run dev` (http://localhost:5173)
+- Tests (Backend): einmalig `pip install -r requirements-dev.txt`, dann `pytest` (ohne echten KI-Aufruf, SQLite im Speicher)
+- KI-Prognose probieren ohne Supabase: `python -m scripts.ki_prognose_probe` (echter Gemini-Aufruf mit Demo-Daten)
+- Demo-Daten in die echte Datenbank: `python -m scripts.demo_daten --user-id <UUID>` – nur auf ausdrückliche Anweisung
 
-## Stand (19.11.2026): Machbarkeitsstudie
-Fertig: Login, Konten, Kategorien, Buchungen, Monatsauswertung, einfache Prognose (Durchschnitt 3 Monate).
+## Stand (15.12.2026)
+Fertig: Login, Konten, Kategorien, Buchungen, Monatsauswertung, einfache Prognose (Durchschnitt 3 Monate),
+KI-Analyse per Button auf der Übersicht, erste Version der KI-Prognose (`GET /ai/forecast`, zweite Linie
+"KI-Schätzung" auf der Prognose-Seite, 24 h im Browser zwischengespeichert), Tests für die KI-Prognose.
 
 ## Meilensteine
 | | Inhalt | Plan |
@@ -49,6 +54,7 @@ Fertig: Login, Konten, Kategorien, Buchungen, Monatsauswertung, einfache Prognos
 - Button "KI-Analyse" auf der Übersicht ruft GET /ai/analyse auf.
 - Backend schickt die Ausgaben der letzten 3 Monate pro Kategorie als Text an Google Gemini (gemini-flash-lite-latest, kostenlose Stufe), Gemini antwortet mit einem kurzen Analyse-Text.
 - Die normale Prognose ist noch eine lineare Formel: Summe der letzten 3 Monate / 3, gleichmäßig fortgeschrieben. Problem: Ausreißer wie Weihnachtsgeschenke werden mitgezogen, die Linie ist immer gerade.
+- Erste Version der KI-Prognose (15.12.2026, Teil von Stufe 1): `GET /ai/forecast` schickt Häppchen (Ausgaben pro Monat und Kategorie der letzten 6 Monate, Einnahmen pro Monat, wiederkehrende Zahlungen, Kontostand, einfache Prognose) an Gemini, erzwingt JSON und prüft die Antwort (genau 3 Monate, Decimal, sonst 502 "KI-Antwort ungültig"). Die Prognose-Seite lädt sie automatisch und merkt sie 24 h im Browser. Noch offen aus Stufe 1: Ergebnis in der Datenbank speichern, Auslöser bei neuen Buchungen, nächtlicher Cron.
 
 ### Zielbild
 - Kein KI-Button mehr. Auf der Prognose-Seite erscheint automatisch eine zweite Linie "KI-Schätzung" neben der normalen Prognose, darüber oder darunter ein kurzer KI-Bericht (Erklärung und Frühwarnungen).
