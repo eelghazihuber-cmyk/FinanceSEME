@@ -2,6 +2,12 @@
 
 Neueste Einträge oben.
 
+## 2026-12-15 – Präsentation Projektstand um KI- und Code-Folien erweitert
+- Wer: Elias
+- Was: Neue Datei `docs/praesentation/FinanceSEME_Projektstand_v2.pptx` (13 statt 8 Folien), das Original bleibt unverändert daneben. Neu: "Formel gegen KI" (Bild `ki-formel-vs-ki.png`) nach Folie 5, "Von der Buchung zur Prognose" (Bild `ki-datenfluss.png`) nach "So soll die KI arbeiten" und ein neuer Abschnitt "Code" mit drei Folien (Prognose-Formel aus `forecast_service.py`, Gemini-Anfrage aus `ai_service.py`, Endpunkt `/ai/analyse` aus `routers/ai.py`) vor der Live-Demo. Code-Ausschnitte sind echt und nur mit "..." gekürzt. Alle neuen Folien haben Sprechernotizen, die Code-Folien Zeile für Zeile. Seitenzahlen angepasst, alle Folien in PowerPoint gerendert und geprüft. Außerdem die Bilder in `docs/img/` und die ursprüngliche Präsentation erstmals ins Repo aufgenommen.
+- Warum: Damit wir bei der Präsentation zeigen können, wie die Prognose heute rechnet, wie die KI ihre Daten bekommt und wie die Antwort in die App kommt.
+- Bereiche: `docs/praesentation/`, `docs/img/`, `CHANGELOG.md`
+
 ## 2026-12-15 – Erklärgrafik zum KI-Plan
 - Wer: Elias
 - Was: Neue Seite `docs/ki-prognose-erklaert.html`, die den KI-Plan als Grafik erklärt. Im KI-Plan der CLAUDE.md ist sie unter "Erklärgrafik" verlinkt. Am Code, an der Datenbank und an Vercel ist nichts geändert.
