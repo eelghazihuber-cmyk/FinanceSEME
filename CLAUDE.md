@@ -44,7 +44,34 @@ Fertig: Login, Konten, Kategorien, Buchungen, Monatsauswertung, einfache Prognos
 | M6 | Tests, Doku, Abgabe | 15.04.2027 |
 
 ## KI-Plan (später, noch nicht bauen)
-- Jetzt: nur Machbarkeitstest. `/ai/analyse` per Button "KI-Analyse" auf der Übersicht, Gemini `gemini-flash-lite-latest`, gibt einen Analyse-Text aus.
-- Später (M5): Die KI analysiert die Ausgaben und zeigt im Prognose-Diagramm automatisch (ohne Knopf) eine eigene Linie, wie sich der Kontostand laut KI entwickelt. Außerdem ist sie ein Frühwarnsystem, das sich bei drohenden Engpässen oder auffälligen Ausgaben von selbst meldet.
-- Die normale Prognose bleibt reine Rechnung im Backend, die KI ergänzt sie nur.
-- Nichts davon jetzt umsetzen.
+
+### Jetzt (Machbarkeitstest, fertig)
+- Button "KI-Analyse" auf der Übersicht ruft GET /ai/analyse auf.
+- Backend schickt die Ausgaben der letzten 3 Monate pro Kategorie als Text an Google Gemini (gemini-flash-lite-latest, kostenlose Stufe), Gemini antwortet mit einem kurzen Analyse-Text.
+- Die normale Prognose ist noch eine lineare Formel: Summe der letzten 3 Monate / 3, gleichmäßig fortgeschrieben. Problem: Ausreißer wie Weihnachtsgeschenke werden mitgezogen, die Linie ist immer gerade.
+
+### Zielbild
+- Kein KI-Button mehr. Auf der Prognose-Seite erscheint automatisch eine zweite Linie "KI-Schätzung" neben der normalen Prognose, darüber oder darunter ein kurzer KI-Bericht (Erklärung und Frühwarnungen).
+- Die KI erkennt Muster: Fixkosten (Miete, Abos, Gehalt), Ausnahmen (z. B. Geschenke im Dezember), Saison (Weihnachten, Urlaub), Trends und Verhalten nach Ereignissen (z. B. nach Gehaltserhöhung steigen die Ausgaben stärker, nach Silvester oder Geburtstag wird weniger ausgegeben). Daraus wird eine Kurve statt einer Geraden.
+- Frühwarnsystem: Wenn die KI-Linie unter einen Puffer fällt oder Ausgaben auffällig steigen, erscheint die Warnung von selbst.
+
+### Wie die Daten zur KI kommen
+- Die KI hat keinen Zugriff auf die Datenbank und kein Gedächtnis. Das Backend holt die Daten und schickt sie bei jedem Aufruf mit.
+- Keine Einzelbuchungen, keine Namen oder E-Mails an die KI. Das Backend bereitet "Häppchen" auf: Summen pro Monat und Kategorie, erkannte wiederkehrende Zahlungen mit Termin, aktueller Kontostand, erkannte Ereignisse (z. B. Gehalt +10 %). Ältere Monate stärker zusammengefasst.
+- Der Code rechnet die Fakten exakt, die KI deutet sie. Die KI soll jedes Muster mit Daten begründen und nichts erfinden. Ihre Zahlen werden vor dem Anzeigen geprüft.
+- Die Anfrage besteht aus fester Anweisung (Systemprompt) + Daten als Text + Einstellungen; die Antwort kommt als JSON (Punkte für die Linie + Bericht).
+
+### Stufe 1 (Pflicht für M5)
+- Auslöser ohne Button: (1) sofort, wenn neue Daten kommen (neue Buchung, CSV-Import); (2) regelmäßig, z. B. jede Nacht per Vercel Cron.
+- Das Ergebnis (KI-Linie, Bericht, Warnungen) wird in der Datenbank gespeichert. Die Prognose-Seite liest nur das gespeicherte Ergebnis, dadurch sofort da und das kostenlose Gemini-Limit wird geschont.
+- Fällt die KI aus, bleibt die normale Prognose sichtbar.
+
+### Stufe 2 (optional, nur wenn Zeit bleibt): Lernschleife
+- Jede KI-Prognose wird mit Datum gespeichert. Der nächtliche Job vergleicht fällige Prognosen mit dem echten Kontostand und speichert den Fehler.
+- Erkannte Muster kommen in eine eigene Tabelle; bestätigte bekommen mehr Gewicht, widerlegte werden entfernt.
+- Bei jeder neuen Prognose bekommt die KI die gespeicherten Muster und das Feedback zu ihren früheren Prognosen mit.
+- Auf der Prognose-Seite eine Kurve "Prognose gegen Wirklichkeit" mit Trefferquote.
+- Gemini selbst lernt nicht; das "Gedächtnis" ist unsere Datenbank. Je länger jemand die App nutzt, desto mehr Muster sind erkennbar. Ein eigenes ML-Modell (Zeitreihen) wäre eine spätere Erweiterung.
+
+### Datenschutz
+- An Google gehen nur zusammengefasste Summen. In der kostenlosen Gemini-Stufe darf Google die Eingaben zur Verbesserung nutzen; in der Doku erwähnen und zum Herzeigen Beispieldaten verwenden.
