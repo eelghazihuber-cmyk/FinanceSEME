@@ -10,6 +10,8 @@ export default function Forecast() {
   const userId = session?.user?.id;
   const [months, setMonths] = useState(6);
   const [buffer, setBuffer] = useState(500);
+  // Wie viel Verlauf vor heute das Diagramm zeigt: 3 Monate, damit Verlauf und Prognose etwa gleich viel Platz haben
+  const [historyMonths, setHistoryMonths] = useState(3);
   const [points, setPoints] = useState([]);
   const [shortfalls, setShortfalls] = useState([]);
   const [error, setError] = useState(null);
@@ -58,11 +60,19 @@ export default function Forecast() {
             </select>
           </label>
           <label>
+            Verlauf zeigen{" "}
+            <select value={historyMonths ?? "all"} onChange={(e) => setHistoryMonths(e.target.value === "all" ? null : Number(e.target.value))}>
+              <option value={3}>3 Monate</option>
+              <option value={6}>6 Monate</option>
+              <option value="all">alles</option>
+            </select>
+          </label>
+          <label>
             Mindestpuffer in €{" "}
             <input type="number" step="50" min="0" value={buffer} onChange={(e) => setBuffer(Number(e.target.value))} />
           </label>
         </div>
-        <LiquidityChart points={points} buffer={buffer} aiPoints={aiPoints} />
+        <LiquidityChart points={points} buffer={buffer} aiPoints={aiPoints} historyMonths={historyMonths} />
         {shortfalls.length > 0 ? (
           <p className="error">
             Achtung: Am {new Date(shortfalls[0].day).toLocaleDateString("de-AT")} fällt der Kontostand voraussichtlich auf{" "}

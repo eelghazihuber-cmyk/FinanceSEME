@@ -2,6 +2,12 @@
 
 Neueste Einträge oben.
 
+## 2026-12-17 – Prognose-Diagramm: Zukunft besser sichtbar
+- Wer: Elias
+- Was: Auf der Prognose-Seite zeigt das Diagramm standardmäßig nur die letzten 3 Monate Verlauf; neue Auswahl "Verlauf zeigen: 3 Monate / 6 Monate / alles". Die x-Achse ist jetzt eine echte Zeitachse (gleich lange Zeiträume sind gleich breit, Beschriftung je Monatsanfang); vorher bekam jeder Buchungstag gleich viel Platz, darum war die Prognose mit einem Punkt pro Monat so schmal. Die y-Achse richtet sich nur nach dem sichtbaren Bereich (Verlauf, Formel, KI-Band, Puffer) mit runden Schritten. Formel-Linie ohne Punkte, nur gestrichelt; KI-Punkte bleiben. Einblend-Animation der Linien aus, damit beim Umschalten nichts neu "wächst". Mit Demo-Daten im Browser (Chrome) gerendert und geprüft. Die Übersicht nutzt dasselbe Diagramm weiter mit ganzem Verlauf, jetzt ebenfalls auf Zeitachse. Backend und KI-Analyse unverändert.
+- Warum: Bei 14 Monaten Verlauf war der Zukunftsteil zu klein, um Formel und KI-Schätzung zu vergleichen.
+- Bereiche: `frontend/src/components/LiquidityChart.jsx`, `frontend/src/pages/Forecast.jsx`, `CHANGELOG.md`
+
 ## 2026-12-17 – Test-Konto "Spark" aus der Demo-Datenbank entfernt
 - Wer: Elias
 - Was: Beim Demo-Nutzer in Supabase das Konto "Spark" (Startsaldo 3000 €) samt seinen 15 Buchungen gelöscht, darunter Testbeträge wie −400.000 € und −232.323 € vom 17.12.2026 und Buchungen ohne Beschreibung. Es hingen keine Belege oder Daueraufträge daran. Der Nutzer hat jetzt nur noch das "Demo-Girokonto" (Stand 1065,39 €). Am Code nichts geändert.
