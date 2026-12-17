@@ -2,6 +2,12 @@
 
 Neueste Einträge oben.
 
+## 2026-12-17 – Test-Konto "Spark" aus der Demo-Datenbank entfernt
+- Wer: Elias
+- Was: Beim Demo-Nutzer in Supabase das Konto "Spark" (Startsaldo 3000 €) samt seinen 15 Buchungen gelöscht, darunter Testbeträge wie −400.000 € und −232.323 € vom 17.12.2026 und Buchungen ohne Beschreibung. Es hingen keine Belege oder Daueraufträge daran. Der Nutzer hat jetzt nur noch das "Demo-Girokonto" (Stand 1065,39 €). Am Code nichts geändert.
+- Warum: Die Prognose rechnet alle Konten zusammen; die Testbuchungen (Summe ca. −355.000 €) und der Startsaldo von "Spark" haben die Prognose-Grafik in der Demo unlesbar gemacht.
+- Bereiche: Datenbank (Supabase, nur Daten), `CHANGELOG.md`
+
 ## 2026-12-17 – Demo-Daten für eine gut lesbare Prognose-Grafik
 - Wer: Elias
 - Was: `scripts/demo_daten.py` neu abgestimmt (14 Monate): Startsaldo 3600 €, Kontostand bleibt zwischen ca. 1.050 und 3.950 €, leicht steigend. Gehalt am 25. (1850 €, vor 3 Monaten 2040 €, also gut +10 %; genau +10 % würde bei den Kandidaten noch als "ähnlicher Betrag" zählen und die Erhöhung verstecken), danach zusätzlich Restaurant und Shopping. Miete 950 € am 1., Netflix, Spotify, Fitnessstudio am 2.–4. Lebensmittel 2–3 Einkäufe pro Woche mit Monatsschwankung, Freizeit mit unterschiedlich vielen Buchungen. Urlaub im August (920 €), Weihnachtsgeschenke in beiden Dezembern (nach der Erhöhung großzügiger) plus Weihnachtsmarkt. Im Dezember vor dem 25. fällt dadurch die Formel-Prognose (am 17.12.: 1065 → 829 → 593 → 357 €), während die KI mit dem Dezember-Gehalt deutlich darüber liegt (realistisch 3050 / 3400 / 3800 €). Tests an die neuen Demo-Daten angepasst, neuer Test für Kontostand-Bereich und fallende Formel (77 Tests grün). Demo-Daten mit `--reset` für das Test-Konto in Supabase neu eingetragen. Am App-Code nichts geändert.
