@@ -8,7 +8,8 @@ import { euro } from "../lib/format.js";
 export default function Forecast() {
   const session = useSession();
   const userId = session?.user?.id;
-  const [months, setMonths] = useState(6);
+  // 3 Monate voraus: so lang wie die KI-Schätzung und der Standard-Verlauf, damit beide Seiten gleich breit sind
+  const [months, setMonths] = useState(3);
   const [buffer, setBuffer] = useState(500);
   // Wie viel Verlauf vor heute das Diagramm zeigt: 3 Monate, damit Verlauf und Prognose etwa gleich viel Platz haben
   const [historyMonths, setHistoryMonths] = useState(3);

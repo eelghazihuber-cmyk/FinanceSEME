@@ -2,6 +2,12 @@
 
 Neueste Einträge oben.
 
+## 2026-12-17 – Prognose-Seite: standardmäßig 3 Monate voraus
+- Wer: Elias
+- Was: "Monate voraus" auf der Prognose-Seite steht jetzt standardmäßig auf 3 statt 6 (6 und 12 bleiben wählbar). Damit sind Verlauf (3 Monate) und Prognose im Diagramm gleich breit, und Formel- und KI-Linie enden im selben Monat. Die Engpass-Warnung prüft standardmäßig ebenfalls die nächsten 3 Monate. Backend unverändert, 77 Tests grün.
+- Warum: Bei 6 Monaten voraus nahm die Zukunft zwei Drittel des Diagramms ein und die Formel-Linie lief weit über die KI-Schätzung hinaus.
+- Bereiche: `frontend/src/pages/Forecast.jsx`, `CHANGELOG.md`
+
 ## 2026-12-17 – Prognose-Diagramm: Zukunft besser sichtbar
 - Wer: Elias
 - Was: Auf der Prognose-Seite zeigt das Diagramm standardmäßig nur die letzten 3 Monate Verlauf; neue Auswahl "Verlauf zeigen: 3 Monate / 6 Monate / alles". Die x-Achse ist jetzt eine echte Zeitachse (gleich lange Zeiträume sind gleich breit, Beschriftung je Monatsanfang); vorher bekam jeder Buchungstag gleich viel Platz, darum war die Prognose mit einem Punkt pro Monat so schmal. Die y-Achse richtet sich nur nach dem sichtbaren Bereich (Verlauf, Formel, KI-Band, Puffer) mit runden Schritten. Formel-Linie ohne Punkte, nur gestrichelt; KI-Punkte bleiben. Einblend-Animation der Linien aus, damit beim Umschalten nichts neu "wächst". Mit Demo-Daten im Browser (Chrome) gerendert und geprüft. Die Übersicht nutzt dasselbe Diagramm weiter mit ganzem Verlauf, jetzt ebenfalls auf Zeitachse. Backend und KI-Analyse unverändert.
