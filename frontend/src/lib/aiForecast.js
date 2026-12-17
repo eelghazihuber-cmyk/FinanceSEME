@@ -1,8 +1,9 @@
 import { api } from "../api/client.js";
 
-// KI-Schätzung 24 Stunden im Browser merken (pro Nutzer), um das kostenlose Gemini-Limit zu schonen
+// KI-Schätzung 24 Stunden im Browser merken (pro Nutzer), um das kostenlose Gemini-Limit zu schonen.
+// "v2": Version 2 hat Szenarien und Muster; alte Einträge (nur "balance") werden nicht mehr gelesen.
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
-const key = (userId) => `financeseme:ki-prognose:${userId}`;
+const key = (userId) => `financeseme:ki-prognose-v2:${userId}`;
 
 // Läuft schon eine Anfrage, hängen sich weitere daran (React ruft Effekte im StrictMode doppelt auf)
 const running = new Map();
@@ -10,7 +11,8 @@ const running = new Map();
 export function cachedAiForecast(userId) {
   try {
     const saved = JSON.parse(localStorage.getItem(key(userId)));
-    if (saved && Date.now() - saved.savedAt < MAX_AGE_MS) return saved;
+    const valid = saved?.data?.months?.[0]?.realistisch !== undefined && Array.isArray(saved.data.muster);
+    if (valid && Date.now() - saved.savedAt < MAX_AGE_MS) return saved;
   } catch {
     // kaputter Eintrag: einfach neu laden
   }

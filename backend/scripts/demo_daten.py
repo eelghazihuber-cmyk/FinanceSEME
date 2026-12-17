@@ -1,8 +1,10 @@
-"""Demo-Daten für die KI-Prognose: 6 Monate realistische Buchungen für einen Test-Nutzer.
+"""Demo-Daten für die KI-Prognose: 14 Monate realistische Buchungen für einen Test-Nutzer.
 
 Legt für den Nutzer ein Konto "Demo-Girokonto" mit Startsaldo an, dazu die fehlenden Kategorien
-und Buchungen der letzten 6 Monate bis heute: Gehalt, Miete, Netflix, Fitnessstudio, Lebensmittel,
-Freizeit (mit Urlaub im August) und Weihnachtsgeschenke im Dezember.
+und Buchungen der letzten 14 Monate bis heute: Gehalt (mit Gehaltserhöhung +10 % vor 3 Monaten,
+danach mehr Freizeitausgaben), Miete, Netflix, Fitnessstudio, Lebensmittel, Freizeit (mit Urlaub
+im August) und Weihnachtsgeschenke in jedem Dezember. 14 Monate, damit der Dezember des Vorjahres
+dabei ist und die KI eine Saison erkennen kann.
 
 Nur auf ausdrückliche Anweisung ausführen! Es schreibt in die Datenbank aus backend/.env.
 
@@ -22,7 +24,10 @@ from uuid import UUID
 
 DEMO_ACCOUNT = "Demo-Girokonto"
 OPENING_BALANCE = Decimal("1200.00")
-HISTORY_MONTHS = 6
+HISTORY_MONTHS = 14
+SALARY = Decimal("2350.00")
+SALARY_RAISED = Decimal("2590.00")  # +10 %, ab 3 Monate vor dem laufenden Monat
+RAISE_MONTHS_AGO = 3
 
 CATEGORIES = {
     "Gehalt": "#1d7350",
@@ -40,13 +45,14 @@ def _add_months(d: date, n: int) -> date:
 
 
 def demo_bookings(today: date) -> list[dict]:
-    """Buchungen der letzten 6 Monate bis heute (der laufende Monat zählt mit).
+    """Buchungen der letzten 14 Monate bis heute (der laufende Monat zählt mit).
 
     Immer gleich für dasselbe Datum (fester Zufallsstartwert), damit Tests und Demo wiederholbar sind.
     Jede Buchung: {"booking_date", "amount", "description", "category"}; Ausgaben sind negativ.
     """
     rnd = random.Random(42)
     start = _add_months(date(today.year, today.month, 1), -(HISTORY_MONTHS - 1))
+    raise_from = _add_months(date(today.year, today.month, 1), -RAISE_MONTHS_AGO)
     bookings: list[dict] = []
 
     def add(day: date, amount: str | Decimal, description: str, category: str):
@@ -55,7 +61,8 @@ def demo_bookings(today: date) -> list[dict]:
 
     for i in range(HISTORY_MONTHS):
         m = _add_months(start, i)
-        add(m.replace(day=1), "2350.00", "Gehalt", "Gehalt")
+        raised = m >= raise_from
+        add(m.replace(day=1), SALARY_RAISED if raised else SALARY, "Gehalt", "Gehalt")
         add(m.replace(day=3), "-850.00", "Miete", "Wohnen")
         add(m.replace(day=5), "-29.90", "Fitnessstudio", "Freizeit")
         add(m.replace(day=12), "-13.99", "Netflix", "Abos")
@@ -69,10 +76,14 @@ def demo_bookings(today: date) -> list[dict]:
         # Freizeit: ein paar Ausgaben pro Monat
         for what, low, high in (("Kino", 1800, 3200), ("Restaurant", 3500, 8500), ("Ausflug", 2000, 6000)):
             add(m.replace(day=rnd.randint(8, 27)), Decimal(-rnd.randint(low, high)) / 100, what, "Freizeit")
+        # Nach der Gehaltserhöhung wird mehr ausgegeben: zusätzlich Restaurant und Shopping
+        if raised:
+            add(m.replace(day=rnd.randint(14, 24)), Decimal(-rnd.randint(6000, 9000)) / 100, "Restaurant", "Freizeit")
+            add(m.replace(day=rnd.randint(8, 26)), Decimal(-rnd.randint(9000, 14000)) / 100, "Shopping Zalando", "Freizeit")
         if m.month == 8:
             add(m.replace(day=16), "-690.00", "Urlaub Kroatien", "Freizeit")
 
-        # Weihnachtsgeschenke: nur im Dezember, mehrere größere Käufe
+        # Weihnachtsgeschenke: nur im Dezember (jedes Jahr), mehrere größere Käufe
         if m.month == 12:
             for day, amount, what in (
                 (2, "-89.90", "Weihnachtsgeschenk Buch und Spiel"),

@@ -37,7 +37,9 @@ export default function Forecast() {
   };
   useEffect(() => loadAi(), [userId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const aiPoints = ai.data?.months.map((m) => ({ day: monthEnd(m.month), balance: m.balance })) ?? [];
+  // Gelbe Linie = realistischer Fall, helles Band = vorsichtig bis optimistisch
+  const aiPoints =
+    ai.data?.months.map((m) => ({ day: monthEnd(m.month), balance: m.realistisch, low: m.vorsichtig, high: m.optimistisch })) ?? [];
 
   return (
     <>
@@ -71,7 +73,7 @@ export default function Forecast() {
         )}
         <p className="muted small">
           Prognose: Durchschnitt der letzten 3 Monate fortgeschrieben. KI-Schätzung: Kontostand am Ende der nächsten 3 Monate,
-          geschätzt von Google Gemini aus Monatssummen. Ohne Gewähr.
+          geschätzt von Google Gemini aus Monatssummen (Linie = realistisch, Band = vorsichtig bis optimistisch). Ohne Gewähr.
         </p>
       </section>
 
@@ -108,8 +110,26 @@ function AiReport({ ai, onReload }) {
               ))}
             </ul>
           )}
+          {ai.data.muster.length > 0 && (
+            <>
+              <h3>Erkannte Muster</h3>
+              <ul className="patterns">
+                {ai.data.muster.map((p) => (
+                  <li key={p.beschreibung + p.beleg}>
+                    <span className={`tag tag-${p.sicherheit}`} title="Wie sicher die KI ist">
+                      {p.sicherheit}
+                    </span>{" "}
+                    <strong>{p.beschreibung}</strong>
+                    <div className="muted small">Beleg: {p.beleg}</div>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           <p className="muted small">
-            {ai.data.months.map((m) => `${m.month}: ${euro(m.balance)}`).join(" · ")}
+            {ai.data.months
+              .map((m) => `${m.month}: ${euro(m.realistisch)} (${euro(m.vorsichtig)} bis ${euro(m.optimistisch)})`)
+              .join(" · ")}
             <br />
             Stand {new Date(ai.savedAt).toLocaleString("de-AT", { dateStyle: "short", timeStyle: "short" })} · {reload}
           </p>

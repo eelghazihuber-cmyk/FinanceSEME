@@ -1,5 +1,6 @@
 from datetime import date
 from decimal import Decimal
+from typing import Literal
 
 from uuid import UUID
 
@@ -175,14 +176,27 @@ class Shortfall(BaseModel):
 
 # ---------- KI-Prognose ----------
 class AiForecastMonth(BaseModel):
-    month: str  # "YYYY-MM", Kontostand am Monatsende
-    balance: Decimal
+    """Geschätzter Kontostand am Monatsende in drei Szenarien (vorsichtig <= realistisch <= optimistisch)."""
+
+    month: str  # "YYYY-MM"
+    vorsichtig: Decimal
+    realistisch: Decimal
+    optimistisch: Decimal
+
+
+class AiPattern(BaseModel):
+    """Ein Muster, das die KI in den Daten erkannt hat, mit Beleg."""
+
+    beschreibung: str
+    beleg: str
+    sicherheit: Literal["hoch", "mittel", "niedrig"]
 
 
 class AiForecast(BaseModel):
-    """Geprüfte Antwort der KI: geschätzter Kontostand für die nächsten 3 Monate."""
+    """Geprüfte Antwort der KI: Szenarien für die nächsten 3 Monate, Muster, Bericht und Warnungen."""
 
     months: list[AiForecastMonth]
+    muster: list[AiPattern]
     bericht: str
     warnungen: list[str]
 

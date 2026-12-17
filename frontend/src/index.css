@@ -41,3 +41,10 @@ ul.plain { list-style: none; padding: 0; margin: 0 0 12px; line-height: 1.8; }
 .login form { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
 .login label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
 .row { display: flex; gap: 8px; }
+
+h3 { font-size: 15px; margin: 16px 0 8px; }
+ul.patterns { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-direction: column; gap: 10px; }
+.tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid; }
+.tag-hoch { color: #14543a; background: #e3f1ea; border-color: #a9d3bd; }
+.tag-mittel { color: #7a5500; background: #fbf1d9; border-color: #ecd292; }
+.tag-niedrig { color: #5d6964; background: #f0f0ec; border-color: #d3d3cb; }

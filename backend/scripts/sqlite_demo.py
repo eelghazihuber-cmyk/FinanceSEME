@@ -28,7 +28,7 @@ def memory_sessionmaker():
 
 
 def demo_sessionmaker(today: date, user_id: UUID = DEMO_USER):
-    """Wie memory_sessionmaker, aber schon mit 6 Monaten Demo-Buchungen für user_id."""
+    """Wie memory_sessionmaker, aber schon mit 14 Monaten Demo-Buchungen für user_id."""
     Session = memory_sessionmaker()
     with Session() as db:
         fill_demo_data(db, user_id, today)

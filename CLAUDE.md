@@ -33,10 +33,11 @@ Abgabe: 15.04.2027. Antworte auf Deutsch, einfach und kurz.
 - KI-Prognose probieren ohne Supabase: `python -m scripts.ki_prognose_probe` (echter Gemini-Aufruf mit Demo-Daten)
 - Demo-Daten in die echte Datenbank: `python -m scripts.demo_daten --user-id <UUID>` – nur auf ausdrückliche Anweisung
 
-## Stand (15.12.2026)
+## Stand (17.12.2026)
 Fertig: Login, Konten, Kategorien, Buchungen, Monatsauswertung, einfache Prognose (Durchschnitt 3 Monate),
-KI-Analyse per Button auf der Übersicht, erste Version der KI-Prognose (`GET /ai/forecast`, zweite Linie
-"KI-Schätzung" auf der Prognose-Seite, 24 h im Browser zwischengespeichert), Tests für die KI-Prognose.
+KI-Analyse per Button auf der Übersicht, KI-Prognose Version 2 (`GET /ai/forecast`: neutrale Häppchen, KI sucht
+selbst Muster, drei Szenarien; Linie + Band "KI-Schätzung" und "Erkannte Muster" auf der Prognose-Seite,
+24 h im Browser zwischengespeichert), Tests für die KI-Prognose. Stand vor Version 2: Git-Tag `vor-ki-v2`.
 
 ## Meilensteine
 | | Inhalt | Plan |
@@ -54,7 +55,16 @@ KI-Analyse per Button auf der Übersicht, erste Version der KI-Prognose (`GET /a
 - Button "KI-Analyse" auf der Übersicht ruft GET /ai/analyse auf.
 - Backend schickt die Ausgaben der letzten 3 Monate pro Kategorie als Text an Google Gemini (gemini-flash-lite-latest, kostenlose Stufe), Gemini antwortet mit einem kurzen Analyse-Text.
 - Die normale Prognose ist noch eine lineare Formel: Summe der letzten 3 Monate / 3, gleichmäßig fortgeschrieben. Problem: Ausreißer wie Weihnachtsgeschenke werden mitgezogen, die Linie ist immer gerade.
-- Erste Version der KI-Prognose (15.12.2026, Teil von Stufe 1): `GET /ai/forecast` schickt Häppchen (Ausgaben pro Monat und Kategorie der letzten 6 Monate, Einnahmen pro Monat, wiederkehrende Zahlungen, Kontostand, einfache Prognose) an Gemini, erzwingt JSON und prüft die Antwort (genau 3 Monate, Decimal, sonst 502 "KI-Antwort ungültig"). Die Prognose-Seite lädt sie automatisch und merkt sie 24 h im Browser. Noch offen aus Stufe 1: Ergebnis in der Datenbank speichern, Auslöser bei neuen Buchungen, nächtlicher Cron.
+- Erste Version der KI-Prognose (15.12.2026): Häppchen der letzten 6 Monate, der Code hat Fixzahlungen selbst erkannt, die KI hat nur geschätzt (eine Zahl pro Monat).
+- **Version 2 (17.12.2026, aktuell, Teil von Stufe 1): Der Code liefert neutrale Fakten, die KI analysiert selbst.**
+  - Häppchen (`forecast_prompt` in `services/ai_service.py`), immer in 7 Abschnitten: (1) Kopf: heute, Kontostand, Datenzeitraum, Anzahl Monate, unter 6 Monaten "Wenig Daten – Muster vorsichtig beurteilen"; (2) pro Monat (bis 24): Einnahmen, Ausgaben, Saldo, Kontostand Monatsende, tiefster Kontostand; (3) pro Monat und Kategorie: Summe, Anzahl, größte Einzelbuchung; (4) Ausgaben Tag 1–10 / 11–20 / 21–Ende; (5) Kandidaten für Wiederkehrendes mit Belegen ("in X von Y Monaten, Tag A–B, Betrag von … bis …", ausdrücklich "bitte selbst beurteilen"); (6) Formel-Prognose; (7) Frage. Über 6000 Zeichen: Abschnitte 3 und 4 nur für die letzten 12 Monate.
+  - Kandidaten: gleiche Beschreibung, ähnlicher Betrag (±10 %), mind. 3 Monate und mind. 75 % der Monate zwischen erstem und letztem Auftreten; nicht, wenn die Beschreibung meist mehrmals im Monat vorkommt. Ein geänderter Betrag (Gehaltserhöhung) ergibt zwei Kandidaten. Beschreibung höchstens 3 Wörter, ohne Nummern und E-Mails; sieht sie nach einem Personennamen aus, steht dort "Überweisung" (`safe_description`).
+  - Anweisung: erfahrener Finanzanalyst, offen nach allen Mustern, Zusammenhängen, Auffälligkeiten und Risiken suchen, mehrere Erklärungen prüfen, alles belegen, Sicherheit angeben, nichts erfinden, drei Szenarien.
+  - Antwort (JSON erzwungen und geprüft): `months` (genau 3, je vorsichtig ≤ realistisch ≤ optimistisch, Decimal), `muster` (höchstens 8, je Beschreibung, Beleg, Sicherheit hoch/mittel/niedrig), `bericht`, `warnungen`; sonst 502 "KI-Antwort ungültig".
+  - Modell `gemini-flash-lite-latest`, Denkstufe `medium` (gemessen: minimal/low ca. 4 s, medium 8–11 s, high ca. 20 s, Grenze 25 s). Google meldet zeitweise oft 503 "high demand"; dann zeigt die Seite nur die Formel.
+  - Prognose-Seite: gelbe Linie = realistisch, helles Band = vorsichtig bis optimistisch, darunter Bericht, Warnungen und "Erkannte Muster" mit Sicherheits-Etikett. Automatisch, 24 h im Browser gemerkt (Schlüssel `ki-prognose-v2`), "KI neu berechnen".
+  - Probelauf: `python -m scripts.ki_prognose_probe [--denkstufe low|medium|high]` (Demo-Daten mit 14 Monaten, Weihnachten in zwei Dezembern, Gehaltserhöhung +10 % vor 3 Monaten).
+- Noch offen aus Stufe 1: Ergebnis in der Datenbank speichern, Auslöser bei neuen Buchungen, nächtlicher Cron.
 
 ### Zielbild
 - Kein KI-Button mehr. Auf der Prognose-Seite erscheint automatisch eine zweite Linie "KI-Schätzung" neben der normalen Prognose, darüber oder darunter ein kurzer KI-Bericht (Erklärung und Frühwarnungen).

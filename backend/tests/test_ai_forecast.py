@@ -1,4 +1,4 @@
-"""Tests für die KI-Prognose: Häppchen-Aufbau, JSON-Prüfung und Endpunkt. Ohne echten KI-Aufruf."""
+"""Tests für die KI-Prognose (Version 2): Häppchen-Aufbau, JSON-Prüfung und Endpunkt. Ohne echten KI-Aufruf."""
 
 import json
 from datetime import date
@@ -8,6 +8,7 @@ from uuid import UUID
 import pytest
 from fastapi.testclient import TestClient
 
+import scripts.demo_daten as demo_daten
 from app.config import settings
 from app.database import get_db
 from app.deps import get_current_user
@@ -18,10 +19,11 @@ from app.services.ai_service import (
     AiInvalidAnswer,
     AiService,
     BookingRow,
-    find_recurring,
     forecast_prompt,
     month_snippets,
     parse_forecast_answer,
+    recurring_candidates,
+    safe_description,
     target_months,
 )
 from scripts.demo_daten import demo_bookings
@@ -35,94 +37,197 @@ def demo_rows(today=TODAY):
     return [BookingRow(b["booking_date"], b["amount"], b["description"], b["category"]) for b in demo_bookings(today)]
 
 
+def demo_prompt(today=TODAY):
+    Session = demo_sessionmaker(today)
+    with Session() as db:
+        return forecast_prompt(AiService(db).forecast_snippets(DEMO_USER, today))
+
+
+def section(prompt, number):
+    """Text eines Abschnitts "## n." bis zum nächsten."""
+    start = prompt.index(f"## {number}.")
+    end = prompt.find("\n## ", start + 1)
+    return prompt[start : end if end != -1 else None]
+
+
+# ---------- Demo-Daten ----------
+def test_demo_daten_haben_weihnachten_und_gehaltserhoehung():
+    rows = demo_rows()
+    assert min(r.booking_date for r in rows) == date(2025, 11, 1)  # 14 Monate
+    salaries = {r.booking_date: r.amount for r in rows if r.description == "Gehalt"}
+    assert salaries[date(2026, 8, 1)] == Decimal("2350.00")
+    assert salaries[date(2026, 9, 1)] == Decimal("2590.00")  # +10 % ab vor 3 Monaten
+    gift_months = {(r.booking_date.year, r.booking_date.month) for r in rows if r.category == "Geschenke"}
+    assert gift_months == {(2025, 12), (2026, 12)}
+
+
 # ---------- Häppchen ----------
 def test_zielmonate_sind_die_naechsten_drei_kalendermonate():
     assert target_months(TODAY) == MONTHS
     assert target_months(date(2027, 1, 31)) == ["2027-02", "2027-03", "2027-04"]
 
 
-def test_monate_mit_einnahmen_und_ausgaben_pro_kategorie():
-    months = month_snippets(demo_rows(), TODAY)
-    assert [m.month for m in months] == [date(2026, m, 1) for m in range(7, 13)]
-    assert all(m.income == Decimal("2350.00") for m in months)
-    # nur der laufende Monat ist als "läuft noch" markiert
-    assert [m.until for m in months] == [None] * 5 + [TODAY]
-    december = months[-1]
+def test_monatszeilen_mit_saldo_und_kontostaenden():
+    rows = [
+        BookingRow(date(2026, 10, 1), Decimal("2000.00"), "Gehalt", "Gehalt"),
+        BookingRow(date(2026, 10, 3), Decimal("-900.00"), "Miete", "Wohnen"),
+        BookingRow(date(2026, 10, 28), Decimal("-1500.00"), "Laptop", "Technik"),
+        # November leer, Dezember läuft noch
+        BookingRow(date(2026, 12, 2), Decimal("-50.00"), "Einkauf", "Lebensmittel"),
+        BookingRow(date(2026, 12, 20), Decimal("-999.00"), "Zukunft", None),  # nach heute: zählt nicht
+    ]
+    oct_, nov, dec = month_snippets(rows, TODAY, Decimal("100.00"))
+    assert (oct_.income, oct_.expenses, oct_.saldo) == (Decimal("2000.00"), Decimal("2400.00"), Decimal("-400.00"))
+    assert oct_.end_balance == Decimal("-300.00")
+    assert oct_.min_balance == Decimal("-300.00")
+    assert (nov.income, nov.expenses, nov.end_balance, nov.min_balance) == (0, 0, Decimal("-300.00"), Decimal("-300.00"))
+    assert dec.end_balance == Decimal("-350.00") and dec.until == TODAY
+    assert oct_.until is None and nov.until is None
+
+
+def test_tiefster_kontostand_mitten_im_monat():
+    rows = [
+        BookingRow(date(2026, 12, 3), Decimal("-800.00"), "Miete", "Wohnen"),
+        BookingRow(date(2026, 12, 10), Decimal("1000.00"), "Gehalt", "Gehalt"),
+    ]
+    [dec] = month_snippets(rows, TODAY, Decimal("500.00"))
+    assert dec.min_balance == Decimal("-300.00") and dec.end_balance == Decimal("700.00")
+
+
+def test_kategorien_mit_anzahl_und_groesster_buchung():
+    dec = month_snippets(demo_rows(), TODAY, Decimal("0"))[-1]
+    gifts = dec.categories["Geschenke"]
     # Geschenke bis heute: 89,90 + 149,00 + 64,50 + 120,00 (das vom 19.12. liegt in der Zukunft)
-    assert december.expenses["Geschenke"] == Decimal("423.40")
-    assert "Geschenke" not in months[0].expenses
-    assert months[1].expenses["Freizeit"] > Decimal("690")  # August mit Urlaub
-    assert december.expenses["Wohnen"] == Decimal("850.00")
+    assert (gifts.total, gifts.count, gifts.largest) == (Decimal("423.40"), 4, Decimal("149.00"))
+    assert dec.categories["Wohnen"].count == 1
+
+    prompt = demo_prompt()
+    assert "Geschenke 423.40 (4, max 149.00)" in section(prompt, 3)
+    # eine Zeile pro Monat in der Kategorie-Tabelle
+    assert sum(line.startswith(("2025-", "2026-")) for line in section(prompt, 3).splitlines()) == 14
 
 
-def test_leere_monate_werden_mit_null_aufgefuellt():
-    rows = [BookingRow(date(2026, 12, 1), Decimal("100.00"), "Gehalt", "Gehalt")]
-    months = month_snippets(rows, TODAY)
-    assert len(months) == 6
-    assert months[0].income == 0 and months[0].expenses == {}
-
-
-def test_wiederkehrende_zahlungen_aus_demo_daten():
-    found = {r.description: r for r in find_recurring(demo_rows())}
-    assert found["Gehalt"].amount == Decimal("2350.00") and found["Gehalt"].months == 6
-    assert found["Gehalt"].day == 1
-    assert found["Miete"].amount == Decimal("-850.00") and found["Miete"].day == 3
-    assert found["Netflix"].amount == Decimal("-13.99")
-    assert "Fitnessstudio" in found
-    # Supermarkt (mehrmals pro Monat) und Geschenke (nur ein Monat) sind keine Fixkosten
-    assert not any(d.startswith("Einkauf") or d.startswith("Weihnachtsgeschenk") for d in found)
-
-
-def test_wiederkehrend_braucht_aehnlichen_betrag_in_zwei_monaten():
+def test_ausgaben_in_drei_monatsabschnitten():
     rows = [
-        BookingRow(date(2026, 10, 20), Decimal("-60.00"), "Strom", None),
-        BookingRow(date(2026, 11, 20), Decimal("-63.00"), "strom ", None),  # gleiche Beschreibung, 5 % mehr
-        BookingRow(date(2026, 12, 20), Decimal("-150.00"), "Strom", None),  # Nachzahlung, nicht ähnlich
-        BookingRow(date(2026, 11, 2), Decimal("-40.00"), "Handy", None),     # nur ein Monat
-        BookingRow(date(2026, 10, 9), Decimal("-20.00"), "Kino", None),
-        BookingRow(date(2026, 11, 9), Decimal("-45.00"), "Kino", None),      # Betrag zu verschieden
+        BookingRow(date(2026, 11, 1), Decimal("-10.00"), "a", None),
+        BookingRow(date(2026, 11, 10), Decimal("-20.00"), "b", None),
+        BookingRow(date(2026, 11, 11), Decimal("-30.00"), "c", None),
+        BookingRow(date(2026, 11, 20), Decimal("-40.00"), "d", None),
+        BookingRow(date(2026, 11, 21), Decimal("-50.00"), "e", None),
+        BookingRow(date(2026, 11, 30), Decimal("-60.00"), "f", None),
+        BookingRow(date(2026, 11, 15), Decimal("500.00"), "Einnahme zählt nicht", None),
     ]
-    found = find_recurring(rows)
-    assert [(r.description, r.amount, r.months) for r in found] == [("strom", Decimal("-61.50"), 2)]
+    nov = month_snippets(rows, TODAY, Decimal("0"))[0]
+    assert nov.thirds == [Decimal("30.00"), Decimal("70.00"), Decimal("110.00")]
+    assert "2026-11 | 30.00 | 70.00 | 110.00" in section(demo_prompt_from(rows), 4)
 
 
-def test_mehrmals_im_monat_ist_keine_fixzahlung():
-    # Supermarkt: zufällig in 2 Monaten ein ähnlicher Betrag, aber meist mehrere Einkäufe im Monat
-    rows = [
-        BookingRow(date(2026, 10, 3), Decimal("-40.00"), "Einkauf Spar", None),
-        BookingRow(date(2026, 10, 17), Decimal("-75.00"), "Einkauf Spar", None),
-        BookingRow(date(2026, 11, 5), Decimal("-41.00"), "Einkauf Spar", None),
-        BookingRow(date(2026, 11, 21), Decimal("-20.00"), "Einkauf Spar", None),
-    ]
-    assert find_recurring(rows) == []
+def demo_prompt_from(rows, today=TODAY):
+    months = month_snippets(rows, today, Decimal("0"))
+    return forecast_prompt(
+        ai_service.ForecastSnippets(
+            today=today,
+            balance=months[-1].end_balance,
+            data_from=min(r.booking_date for r in rows),
+            months=months,
+            candidates=recurring_candidates(rows, len(months)),
+            simple_forecast=[],
+            target_months=target_months(today),
+        )
+    )
 
 
-def test_bonus_im_selben_monat_stoert_das_gehalt_nicht():
-    rows = [BookingRow(date(2026, m, 1), Decimal("2350.00"), "Gehalt", None) for m in range(7, 13)]
-    rows.append(BookingRow(date(2026, 12, 1), Decimal("800.00"), "Gehalt", None))  # Weihnachtsgeld
-    [salary] = find_recurring(rows)
-    assert (salary.amount, salary.months) == (Decimal("2350.00"), 6)
+def test_kandidaten_erst_ab_drei_monaten():
+    rows = [BookingRow(date(2026, m, 20), Decimal("-60.00"), "Strom", None) for m in (10, 11)]
+    assert recurring_candidates(rows, 3) == []
+    rows.append(BookingRow(date(2026, 12, 18), Decimal("-63.00"), "strom ", None))  # 5 % mehr
+    [c] = recurring_candidates(rows, 3)
+    assert (c.description, c.income, c.months, c.of_months) == ("strom", False, 3, 3)
+    assert (c.day_from, c.day_to, c.amount_from, c.amount_to) == (18, 20, Decimal("60.00"), Decimal("63.00"))
 
 
-def test_nachricht_enthaelt_nur_summen():
-    Session = demo_sessionmaker(TODAY)
-    with Session() as db:
-        snippets = AiService(db).forecast_snippets(DEMO_USER, TODAY)
-    prompt = forecast_prompt(snippets)
+def test_kandidaten_aus_demo_daten_mit_belegen():
+    candidates = section(demo_prompt(), 5)
+    assert "nur Kandidaten, bitte selbst beurteilen" in candidates
+    assert "- Miete (Ausgabe): in 14 von 14 Monaten (2025-11 bis 2026-12), Tag 3–3, Betrag von 850.00 bis 850.00" in candidates
+    # Gehaltserhöhung: zwei Kandidaten statt einem Urteil
+    assert "- Gehalt (Einnahme): in 10 von 14 Monaten (2025-11 bis 2026-08)" in candidates
+    assert "- Gehalt (Einnahme): in 4 von 14 Monaten (2026-09 bis 2026-12)" in candidates
+    # Supermarkt (mehrmals im Monat) und Geschenke (selten) sind keine Kandidaten
+    assert "Einkauf" not in candidates and "Weihnachtsgeschenk" not in candidates
 
+
+def test_verstreute_aehnliche_betraege_sind_keine_kandidaten():
+    rows = [BookingRow(date(2026, m, 9), Decimal(a), "Kino", None) for m, a in ((1, "-20.00"), (5, "-20.50"), (11, "-21.00"))]
+    rows += [BookingRow(date(2026, m, 9), Decimal("-40.00"), "Kino", None) for m in (2, 3, 4, 6, 7, 8, 9, 10, 12)]
+    assert all(c.amount_to != Decimal("21.00") for c in recurring_candidates(rows, 12))
+
+
+def test_mehrmals_im_monat_ist_kein_kandidat():
+    rows = [BookingRow(date(2026, m, d), Decimal("-40.00"), "Einkauf Spar", None) for m in (9, 10, 11) for d in (3, 17)]
+    assert recurring_candidates(rows, 3) == []
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("Miete", "Miete"),
+        ("Einkauf Spar Wien 1010", "Einkauf Spar Wien"),
+        ("Netflix Abo Monat Dezember", "Netflix Abo Monat"),
+        ("Max Mustermann", "Überweisung"),
+        ("Anna Maria Huber", "Überweisung"),
+        ("Überweisung an Lisa", "Überweisung"),
+        ("Taschengeld von Oma", "Überweisung"),
+        ("Dauerauftrag Herr Gruber", "Überweisung"),
+        ("max@example.com Rückzahlung", "Rückzahlung"),
+        ("AT611904300234573201", "Überweisung"),
+        ("Gehalt Firma", "Gehalt Firma"),
+    ],
+)
+def test_beschreibung_gekuerzt_und_ohne_namen(text, expected):
+    assert safe_description(text) == expected
+
+
+def test_namen_werden_nicht_mitgeschickt():
+    rows = [BookingRow(date(2026, m, 15), Decimal("-200.00"), "Max Mustermann", None) for m in (9, 10, 11, 12)]
+    rows += [BookingRow(date(2026, m, 5), Decimal("-15.00"), "Überweisung an lisa.huber@mail.at", None) for m in (9, 10, 11)]
+    prompt = demo_prompt_from(rows)
+    assert "- Überweisung (Ausgabe): in 4 von 4 Monaten" in prompt
+    for secret in ("Max", "Mustermann", "lisa", "mail.at", "@"):
+        assert secret not in prompt
+
+
+def test_nachricht_aufbau_und_nur_summen():
+    prompt = demo_prompt()
+    headings = [line for line in prompt.splitlines() if line.startswith("## ")]
+    assert [h[:5] for h in headings] == ["## 1.", "## 2.", "## 3.", "## 4.", "## 5.", "## 6.", "## 7."]
     assert "Heute: 2026-12-15" in prompt
-    assert "Aktueller Kontostand:" in prompt
-    assert "- 2026-12 (läuft noch, bis 2026-12-15): " in prompt
-    assert "Geschenke 423.40" in prompt
-    assert "- Gehalt: +2350.00 EUR, meist um den 1., in 6 Monaten" in prompt
-    assert "- Miete: -850.00 EUR, meist um den 3., in 6 Monaten" in prompt
-    assert "Einfache Prognose der App" in prompt and "- 2027-01-15:" in prompt
-    assert "Gesucht: Kontostand jeweils am Monatsende für 2027-01, 2027-02, 2027-03." in prompt
+    assert "Daten: 2025-11-01 bis 2026-12-15 (14 Monate mit Daten)" in prompt
+    assert "Wenig Daten" not in prompt
+    assert "2026-12 (läuft noch, bis 2026-12-15) | 2590.00 |" in section(prompt, 2)
+    assert "- 2027-01-15:" in section(prompt, 6)
+    assert "Monatsende von 2027-01, 2027-02, 2027-03?" in section(prompt, 7)
     # keine Einzelbuchungen, keine Nutzer-ID
-    for single in ("Weihnachtsgeschenk Kopfhörer", "Einkauf", "Urlaub Kroatien", str(DEMO_USER)):
+    for single in ("Weihnachtsgeschenk Kopfhörer", "Einkauf", "Urlaub Kroatien", "Zalando", str(DEMO_USER)):
         assert single not in prompt
-    # eine Zeile pro Monat bei den Ausgaben
-    assert sum(line.startswith("- 2026-") and "Summe" in line for line in prompt.splitlines()) == 6
+
+
+def test_hinweis_bei_wenig_daten():
+    rows = [BookingRow(date(2026, m, 1), Decimal("100.00"), "Gehalt", "Gehalt") for m in (10, 11, 12)]
+    assert "Hinweis: Wenig Daten – Muster vorsichtig beurteilen." in demo_prompt_from(rows)
+
+
+def test_bei_vielen_monaten_wird_gekuerzt(monkeypatch):
+    monkeypatch.setattr(demo_daten, "HISTORY_MONTHS", 30)
+    prompt = demo_prompt()
+    # höchstens 24 Monate, alle mit Monatszeile
+    assert "(24 Monate mit Daten)" in prompt
+    assert "\n2025-01 | " in section(prompt, 2) and "2024-12" not in prompt
+    # Kategorien und Abschnitte nur noch für die letzten 12 Monate
+    assert "Nur die letzten 12 Monate" in section(prompt, 3)
+    assert "2025-12:" not in section(prompt, 3) and "2026-01:" in section(prompt, 3)
+    assert "\n2025-12 | " not in section(prompt, 4) and "\n2026-01 | " in section(prompt, 4)
+    assert len(prompt) <= ai_service.MAX_PROMPT_CHARS
 
 
 def test_kontostand_und_einfache_prognose_kommen_aus_der_datenbank():
@@ -130,8 +235,18 @@ def test_kontostand_und_einfache_prognose_kommen_aus_der_datenbank():
     with Session() as db:
         s = AiService(db).forecast_snippets(DEMO_USER, TODAY)
     expected = Decimal("1200.00") + sum(b["amount"] for b in demo_bookings(TODAY))
-    assert s.balance == expected
+    assert s.balance == expected == s.months[-1].end_balance
+    assert s.months[0].min_balance == Decimal("1200.00")  # Startsaldo vor der ersten Buchung
     assert [p.day for p in s.simple_forecast] == [date(2027, 1, 15), date(2027, 2, 15), date(2027, 3, 15)]
+
+
+def test_kontostand_beruecksichtigt_buchungen_vor_dem_zeitraum(monkeypatch):
+    monkeypatch.setattr(demo_daten, "HISTORY_MONTHS", 30)
+    Session = demo_sessionmaker(TODAY)
+    with Session() as db:
+        s = AiService(db).forecast_snippets(DEMO_USER, TODAY)
+    assert len(s.months) == 24
+    assert s.months[-1].end_balance == s.balance
 
 
 def test_ohne_buchungen_keine_haeppchen():
@@ -141,14 +256,21 @@ def test_ohne_buchungen_keine_haeppchen():
 
 
 # ---------- JSON-Prüfung ----------
+def month(m, low=1000, mid=1100.5, high=1200):
+    return {"month": m, "vorsichtig": low, "realistisch": mid, "optimistisch": high}
+
+
+def pattern(**changes):
+    p = {"beschreibung": "Miete ist fix", "beleg": "850.00 in 14 von 14 Monaten", "sicherheit": "hoch"}
+    p.update(changes)
+    return p
+
+
 def answer(**changes):
     data = {
-        "months": [
-            {"month": "2027-01", "balance": 2100.5},
-            {"month": "2027-02", "balance": 2650},
-            {"month": "2027-03", "balance": 3204.125},
-        ],
-        "bericht": "  Miete und Gehalt sind fix, die Geschenke im Dezember sind eine Ausnahme. ",
+        "months": [month("2027-01"), month("2027-02", 900, 2650, 2700), month("2027-03", 3000, 3204.125, 3300)],
+        "muster": [pattern(), pattern(beschreibung="Geschenke im Dezember", beleg="498.40 (2025-12)", sicherheit="mittel")],
+        "bericht": "  Miete und Gehalt sind fix, die Geschenke im Dezember sind saisonal. ",
         "warnungen": ["Im Dezember hohe Ausgaben für Geschenke", " "],
     }
     data.update(changes)
@@ -158,15 +280,22 @@ def answer(**changes):
 def test_gueltige_antwort_wird_zu_decimal():
     result = parse_forecast_answer(answer(), MONTHS)
     assert [m.month for m in result.months] == MONTHS
-    assert [m.balance for m in result.months] == [Decimal("2100.50"), Decimal("2650.00"), Decimal("3204.13")]
-    assert all(isinstance(m.balance, Decimal) for m in result.months)
+    assert [m.realistisch for m in result.months] == [Decimal("1100.50"), Decimal("2650.00"), Decimal("3204.13")]
+    assert result.months[1].vorsichtig == Decimal("900.00") and result.months[1].optimistisch == Decimal("2700.00")
+    assert all(isinstance(m.vorsichtig, Decimal) for m in result.months)
+    assert [p.sicherheit for p in result.muster] == ["hoch", "mittel"]
     assert result.bericht.startswith("Miete")
     assert result.warnungen == ["Im Dezember hohe Ausgaben für Geschenke"]
 
 
 def test_monate_in_anderer_reihenfolge_werden_sortiert():
-    months = [{"month": m, "balance": 1} for m in reversed(MONTHS)]
+    months = [month(m) for m in reversed(MONTHS)]
     assert [m.month for m in parse_forecast_answer(answer(months=months), MONTHS).months] == MONTHS
+
+
+def test_gleiche_szenarien_und_keine_muster_sind_erlaubt():
+    result = parse_forecast_answer(answer(months=[month(m, 5, 5, 5) for m in MONTHS], muster=[]), MONTHS)
+    assert result.muster == [] and result.months[0].vorsichtig == result.months[0].optimistisch
 
 
 @pytest.mark.parametrize(
@@ -175,15 +304,31 @@ def test_monate_in_anderer_reihenfolge_werden_sortiert():
         "kein JSON",
         "[]",
         '```json\n{"months": []}\n```',
-        answer(months=[{"month": "2027-01", "balance": 1}, {"month": "2027-02", "balance": 2}]),  # nur 2 Monate
-        answer(months=[{"month": m, "balance": 1} for m in MONTHS + ["2027-04"]]),                 # 4 Monate
-        answer(months=[{"month": m, "balance": 1} for m in ["2027-01", "2027-01", "2027-02"]]),   # doppelt
-        answer(months=[{"month": m, "balance": 1} for m in ["2026-12", "2027-01", "2027-02"]]),   # falscher Monat
-        answer(months=[{"month": m, "balance": "1200"} for m in MONTHS]),                         # Text statt Zahl
-        answer(months=[{"month": m, "balance": True} for m in MONTHS]),                           # Wahrheitswert
-        answer(months=[{"month": m, "balance": None} for m in MONTHS]),
-        answer(months=[{"month": m, "balance": 1e15} for m in MONTHS]),                           # zu groß
-        answer(months=[{"month": m} for m in MONTHS]),
+        answer(months=[month("2027-01"), month("2027-02")]),                    # nur 2 Monate
+        answer(months=[month(m) for m in MONTHS + ["2027-04"]]),                # 4 Monate
+        answer(months=[month(m) for m in ["2027-01", "2027-01", "2027-02"]]),   # doppelt
+        answer(months=[month(m) for m in ["2026-12", "2027-01", "2027-02"]]),   # falscher Monat
+        answer(months=[month(m, mid="1100") for m in MONTHS]),                  # Text statt Zahl
+        answer(months=[month(m, mid=True) for m in MONTHS]),                    # Wahrheitswert
+        answer(months=[month(m, low=None) for m in MONTHS]),
+        answer(months=[month(m, 1, 2, 1e15) for m in MONTHS]),                  # zu groß
+        answer(months=[{"month": m, "balance": 1} for m in MONTHS]),            # altes Format
+        # Szenarien in falscher Reihenfolge
+        answer(months=[month("2027-01", 1200, 1100, 1000), month("2027-02"), month("2027-03")]),
+        answer(months=[month("2027-01", 1000, 1300, 1200), month("2027-02"), month("2027-03")]),
+        answer(months=[month("2027-01", 1100, 1000, 1200), month("2027-02"), month("2027-03")]),
+        # Muster: fehlender Beleg, ungültige Sicherheit, zu viele
+        answer(muster=[pattern(beleg="")]),
+        answer(muster=[pattern(beleg="   ")]),
+        answer(muster=[{"beschreibung": "Miete ist fix", "sicherheit": "hoch"}]),
+        answer(muster=[pattern(beschreibung="")]),
+        answer(muster=[pattern(sicherheit="sehr hoch")]),
+        answer(muster=[pattern(sicherheit="Hoch")]),
+        answer(muster=[pattern(sicherheit=None)]),
+        answer(muster=[pattern() for _ in range(9)]),
+        answer(muster="keine"),
+        answer(muster=["Miete ist fix"]),
+        answer(muster=None),
         answer(bericht=""),
         answer(bericht=None),
         answer(warnungen="keine"),
@@ -193,6 +338,10 @@ def test_monate_in_anderer_reihenfolge_werden_sortiert():
 def test_ungueltige_antworten_werden_abgelehnt(text):
     with pytest.raises(AiInvalidAnswer):
         parse_forecast_answer(text, MONTHS)
+
+
+def test_acht_muster_sind_erlaubt():
+    assert len(parse_forecast_answer(answer(muster=[pattern() for _ in range(8)]), MONTHS).muster) == 8
 
 
 def test_nan_und_unendlich_werden_abgelehnt():
@@ -232,7 +381,8 @@ def fake_gemini(monkeypatch, text):
 def test_endpunkt_liefert_gepruefte_schaetzung(client, monkeypatch):
     months = target_months(date.today())
     sent = fake_gemini(monkeypatch, json.dumps({
-        "months": [{"month": m, "balance": 1000 + i} for i, m in enumerate(months)],
+        "months": [month(m, 900 + i, 1000 + i, 1100 + i) for i, m in enumerate(months)],
+        "muster": [pattern()],
         "bericht": "Test",
         "warnungen": [],
     }))
@@ -240,13 +390,14 @@ def test_endpunkt_liefert_gepruefte_schaetzung(client, monkeypatch):
     assert response.status_code == 200
     body = response.json()
     assert [m["month"] for m in body["months"]] == months
-    assert body["months"][0]["balance"] == "1000.00"
+    assert body["months"][0] == {"month": months[0], "vorsichtig": "900.00", "realistisch": "1000.00", "optimistisch": "1100.00"}
+    assert body["muster"] == [pattern()]
     assert body["bericht"] == "Test" and body["warnungen"] == []
-    assert len(sent) == 1 and "Gesucht:" in sent[0]
+    assert len(sent) == 1 and "## 7. Frage" in sent[0]
 
 
 def test_endpunkt_ungueltige_antwort_gibt_502(client, monkeypatch):
-    fake_gemini(monkeypatch, '{"months": [], "bericht": "x", "warnungen": []}')
+    fake_gemini(monkeypatch, '{"months": [], "muster": [], "bericht": "x", "warnungen": []}')
     response = client.get("/ai/forecast")
     assert response.status_code == 502
     assert response.json()["detail"] == "KI-Antwort ungültig"
