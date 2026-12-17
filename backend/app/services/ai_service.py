@@ -1,4 +1,5 @@
 import json
+import time
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
@@ -23,6 +24,10 @@ from app.services.report_service import ReportService
 MODEL = "gemini-flash-lite-latest"
 API_VERSION = "v1beta"
 TIMEOUT_SECONDS = 25
+# Meldet Google 503 (Überlast), wird nach kurzer Pause ein zweites Mal gefragt, aber nur, wenn danach
+# noch genug Zeit bis TIMEOUT_SECONDS bleibt (KI-Prognose braucht ca. 10 s, 503 kommt nach 1–4 s zurück)
+RETRY_WAIT_SECONDS = 2
+RETRY_MIN_SECONDS = 12  # so viel Zeit muss nach der Pause noch übrig sein
 SYSTEM_PROMPT = (
     "Du bist das Frühwarnsystem der App FinanceSEME. Analysiere die Ausgaben kurz auf Deutsch "
     "und nenne auffällige Punkte als Warnung. Erfinde keine Zahlen."
@@ -623,9 +628,25 @@ class AiService:
         return (interaction.output_text or "").strip()
 
 
+def _is_overloaded(error: Exception) -> bool:
+    """503 von Google: "model is currently experiencing high demand" (beide Fehlerarten des SDK)."""
+    return 503 in (getattr(error, "status_code", None), getattr(error, "code", None))
+
+
+def _with_retry(fn, deadline: float, *args):
+    """Ruft fn auf; bei 503 nach RETRY_WAIT_SECONDS genau ein zweiter Versuch, wenn die Zeit noch reicht."""
+    try:
+        return fn(*args)
+    except Exception as e:
+        if not _is_overloaded(e) or deadline - time.monotonic() < RETRY_WAIT_SECONDS + RETRY_MIN_SECONDS:
+            raise
+    time.sleep(RETRY_WAIT_SECONDS)
+    return fn(*args)
+
+
 def _with_timeout(fn, *args):
-    """Führt einen Gemini-Aufruf aus und gibt nach TIMEOUT_SECONDS auf (AiTimeout)."""
-    future = _executor.submit(fn, *args)
+    """Führt einen Gemini-Aufruf aus (mit zweitem Versuch bei 503) und gibt nach TIMEOUT_SECONDS auf (AiTimeout)."""
+    future = _executor.submit(_with_retry, fn, time.monotonic() + TIMEOUT_SECONDS, *args)
     try:
         return future.result(timeout=TIMEOUT_SECONDS)
     except FutureTimeout:

@@ -437,3 +437,79 @@ def test_endpunkt_ohne_daten_gibt_422(monkeypatch):
 def test_endpunkt_nur_mit_login():
     response = TestClient(app).get("/ai/forecast")
     assert response.status_code in (401, 403)
+
+
+# ---------- Zweiter Versuch bei 503 (Überlast bei Google) ----------
+class Overloaded(Exception):
+    status_code = 503
+
+
+class Forbidden(Exception):
+    status_code = 403
+
+
+@pytest.fixture
+def no_wait(monkeypatch):
+    monkeypatch.setattr(ai_service, "RETRY_WAIT_SECONDS", 0)
+
+
+def flaky(*errors, result="ok"):
+    """Wirft der Reihe nach die angegebenen Fehler, danach kommt result. Zählt die Aufrufe."""
+    calls = []
+
+    def fn(prompt):
+        calls.append(prompt)
+        if len(calls) <= len(errors):
+            raise errors[len(calls) - 1]
+        return result
+
+    return fn, calls
+
+
+def test_bei_503_wird_ein_zweites_mal_gefragt(no_wait):
+    fn, calls = flaky(Overloaded())
+    assert ai_service._with_timeout(fn, "p") == "ok"
+    assert calls == ["p", "p"]
+
+
+def test_auch_der_code_503_des_sdk_zaehlt(no_wait):
+    error = Exception("Server error")
+    error.code = 503
+    fn, calls = flaky(error)
+    assert ai_service._with_timeout(fn, "p") == "ok" and len(calls) == 2
+
+
+def test_hoechstens_zwei_versuche(no_wait):
+    fn, calls = flaky(Overloaded(), Overloaded())
+    with pytest.raises(Overloaded):
+        ai_service._with_timeout(fn, "p")
+    assert len(calls) == 2
+
+
+def test_andere_fehler_werden_nicht_wiederholt(no_wait):
+    fn, calls = flaky(Forbidden())
+    with pytest.raises(Forbidden):
+        ai_service._with_timeout(fn, "p")
+    assert len(calls) == 1
+
+
+def test_kein_zweiter_versuch_wenn_die_zeit_nicht_reicht(no_wait, monkeypatch):
+    # Nur noch 10 s übrig, ein zweiter Versuch braucht aber mindestens RETRY_MIN_SECONDS (12 s)
+    monkeypatch.setattr(ai_service, "TIMEOUT_SECONDS", 10)
+    fn, calls = flaky(Overloaded())
+    with pytest.raises(Overloaded):
+        ai_service._with_timeout(fn, "p")
+    assert len(calls) == 1
+
+
+def test_zweiter_versuch_bleibt_unter_25_sekunden():
+    assert ai_service.RETRY_WAIT_SECONDS + ai_service.RETRY_MIN_SECONDS < ai_service.TIMEOUT_SECONDS
+
+
+def test_endpunkt_bei_503_mit_zweitem_versuch(client, monkeypatch, no_wait):
+    months = target_months(date.today())
+    good = json.dumps({"months": [month(m) for m in months], "muster": [], "bericht": "Test", "warnungen": []})
+    fn, calls = flaky(Overloaded(), result=good)
+    monkeypatch.setattr(AiService, "_ask_gemini_forecast", staticmethod(fn))
+    response = client.get("/ai/forecast")
+    assert response.status_code == 200 and len(calls) == 2
