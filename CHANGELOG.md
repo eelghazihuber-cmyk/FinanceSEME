@@ -2,6 +2,12 @@
 
 Neueste Einträge oben.
 
+## 2026-12-17 – Demo-Daten für eine gut lesbare Prognose-Grafik
+- Wer: Elias
+- Was: `scripts/demo_daten.py` neu abgestimmt (14 Monate): Startsaldo 3600 €, Kontostand bleibt zwischen ca. 1.050 und 3.950 €, leicht steigend. Gehalt am 25. (1850 €, vor 3 Monaten 2040 €, also gut +10 %; genau +10 % würde bei den Kandidaten noch als "ähnlicher Betrag" zählen und die Erhöhung verstecken), danach zusätzlich Restaurant und Shopping. Miete 950 € am 1., Netflix, Spotify, Fitnessstudio am 2.–4. Lebensmittel 2–3 Einkäufe pro Woche mit Monatsschwankung, Freizeit mit unterschiedlich vielen Buchungen. Urlaub im August (920 €), Weihnachtsgeschenke in beiden Dezembern (nach der Erhöhung großzügiger) plus Weihnachtsmarkt. Im Dezember vor dem 25. fällt dadurch die Formel-Prognose (am 17.12.: 1065 → 829 → 593 → 357 €), während die KI mit dem Dezember-Gehalt deutlich darüber liegt (realistisch 3050 / 3400 / 3800 €). Tests an die neuen Demo-Daten angepasst, neuer Test für Kontostand-Bereich und fallende Formel (77 Tests grün). Demo-Daten mit `--reset` für das Test-Konto in Supabase neu eingetragen. Am App-Code nichts geändert.
+- Warum: Die Prognose-Grafik sah in der Demo nicht gut aus (Kontostand bis über 13.000 €, kein sichtbarer Unterschied zwischen Formel und KI).
+- Bereiche: `backend/scripts/demo_daten.py`, `backend/tests/test_ai_forecast.py`, `CHANGELOG.md`
+
 ## 2026-12-17 – KI: zweiter Versuch bei Überlast (503)
 - Wer: Elias
 - Was: Meldet Google bei einem Gemini-Aufruf 503 ("high demand"), fragt das Backend nach 2 s Pause genau ein zweites Mal, aber nur, wenn danach noch mindestens 12 s bis zur 25-s-Grenze bleiben. Andere Fehler werden nicht wiederholt. Gilt für `/ai/forecast` und `/ai/analyse` (`_with_retry` in `ai_service.py`). 7 neue Tests (76 insgesamt, alle grün). Außerdem die Demo-Daten (14 Monate) per `scripts/demo_daten.py` für das Test-Konto in Supabase eingetragen.

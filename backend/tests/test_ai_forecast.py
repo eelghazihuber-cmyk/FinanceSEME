@@ -55,10 +55,27 @@ def test_demo_daten_haben_weihnachten_und_gehaltserhoehung():
     rows = demo_rows()
     assert min(r.booking_date for r in rows) == date(2025, 11, 1)  # 14 Monate
     salaries = {r.booking_date: r.amount for r in rows if r.description == "Gehalt"}
-    assert salaries[date(2026, 8, 1)] == Decimal("2350.00")
-    assert salaries[date(2026, 9, 1)] == Decimal("2590.00")  # +10 % ab vor 3 Monaten
+    assert salaries[date(2026, 8, 25)] == Decimal("1850.00")
+    assert salaries[date(2026, 9, 25)] == Decimal("2040.00")  # ca. +10 % ab vor 3 Monaten, am 25.
+    assert date(2026, 12, 25) not in salaries  # liegt noch in der Zukunft
     gift_months = {(r.booking_date.year, r.booking_date.month) for r in rows if r.category == "Geschenke"}
     assert gift_months == {(2025, 12), (2026, 12)}
+    # Miete und Abos am Monatsanfang
+    assert {r.booking_date.day for r in rows if r.category in ("Wohnen", "Abos")} == {1, 2, 3, 4}
+
+
+def test_demo_kontostand_realistisch_und_formel_faellt_im_dezember():
+    Session = demo_sessionmaker(TODAY)
+    with Session() as db:
+        s = AiService(db).forecast_snippets(DEMO_USER, TODAY)
+    # Kontostand bleibt realistisch: ca. 1.000 bis 4.000 €
+    assert min(m.min_balance for m in s.months) >= 1000
+    assert max(m.end_balance for m in s.months) <= 4000
+    # leicht steigend: Ende November höher als ein Jahr davor
+    assert s.months[-2].end_balance > s.months[0].end_balance
+    # Der Dezember drückt die Formel nach unten: die Linie fällt Monat für Monat
+    balances = [s.balance] + [p.balance for p in s.simple_forecast]
+    assert balances == sorted(balances, reverse=True) and balances[-1] < balances[0] - 500
 
 
 # ---------- Häppchen ----------
@@ -97,12 +114,12 @@ def test_tiefster_kontostand_mitten_im_monat():
 def test_kategorien_mit_anzahl_und_groesster_buchung():
     dec = month_snippets(demo_rows(), TODAY, Decimal("0"))[-1]
     gifts = dec.categories["Geschenke"]
-    # Geschenke bis heute: 89,90 + 149,00 + 64,50 + 120,00 (das vom 19.12. liegt in der Zukunft)
-    assert (gifts.total, gifts.count, gifts.largest) == (Decimal("423.40"), 4, Decimal("149.00"))
+    # Geschenke bis heute: 129,90 + 89,50 + 249,00 + 74,90 + 150,00 + 319,00 (16. und 20.12. liegen in der Zukunft)
+    assert (gifts.total, gifts.count, gifts.largest) == (Decimal("1012.30"), 6, Decimal("319.00"))
     assert dec.categories["Wohnen"].count == 1
 
     prompt = demo_prompt()
-    assert "Geschenke 423.40 (4, max 149.00)" in section(prompt, 3)
+    assert "Geschenke 1012.30 (6, max 319.00)" in section(prompt, 3)
     # eine Zeile pro Monat in der Kategorie-Tabelle
     assert sum(line.startswith(("2025-", "2026-")) for line in section(prompt, 3).splitlines()) == 14
 
@@ -149,10 +166,11 @@ def test_kandidaten_erst_ab_drei_monaten():
 def test_kandidaten_aus_demo_daten_mit_belegen():
     candidates = section(demo_prompt(), 5)
     assert "nur Kandidaten, bitte selbst beurteilen" in candidates
-    assert "- Miete (Ausgabe): in 14 von 14 Monaten (2025-11 bis 2026-12), Tag 3–3, Betrag von 850.00 bis 850.00" in candidates
+    assert "- Miete (Ausgabe): in 14 von 14 Monaten (2025-11 bis 2026-12), Tag 1–1, Betrag von 950.00 bis 950.00" in candidates
+    assert "- Spotify (Ausgabe): in 14 von 14 Monaten" in candidates
     # Gehaltserhöhung: zwei Kandidaten statt einem Urteil
-    assert "- Gehalt (Einnahme): in 10 von 14 Monaten (2025-11 bis 2026-08)" in candidates
-    assert "- Gehalt (Einnahme): in 4 von 14 Monaten (2026-09 bis 2026-12)" in candidates
+    assert "- Gehalt (Einnahme): in 10 von 14 Monaten (2025-11 bis 2026-08), Tag 25–25" in candidates
+    assert "- Gehalt (Einnahme): in 3 von 14 Monaten (2026-09 bis 2026-11), Tag 25–25" in candidates
     # Supermarkt (mehrmals im Monat) und Geschenke (selten) sind keine Kandidaten
     assert "Einkauf" not in candidates and "Weihnachtsgeschenk" not in candidates
 
@@ -204,7 +222,7 @@ def test_nachricht_aufbau_und_nur_summen():
     assert "Heute: 2026-12-15" in prompt
     assert "Daten: 2025-11-01 bis 2026-12-15 (14 Monate mit Daten)" in prompt
     assert "Wenig Daten" not in prompt
-    assert "2026-12 (läuft noch, bis 2026-12-15) | 2590.00 |" in section(prompt, 2)
+    assert "2026-12 (läuft noch, bis 2026-12-15) | 0.00 |" in section(prompt, 2)  # Gehalt kommt erst am 25.
     assert "- 2027-01-15:" in section(prompt, 6)
     assert "Monatsende von 2027-01, 2027-02, 2027-03?" in section(prompt, 7)
     # keine Einzelbuchungen, keine Nutzer-ID
@@ -234,9 +252,11 @@ def test_kontostand_und_einfache_prognose_kommen_aus_der_datenbank():
     Session = demo_sessionmaker(TODAY)
     with Session() as db:
         s = AiService(db).forecast_snippets(DEMO_USER, TODAY)
-    expected = Decimal("1200.00") + sum(b["amount"] for b in demo_bookings(TODAY))
+    expected = demo_daten.OPENING_BALANCE + sum(b["amount"] for b in demo_bookings(TODAY))
     assert s.balance == expected == s.months[-1].end_balance
-    assert s.months[0].min_balance == Decimal("1200.00")  # Startsaldo vor der ersten Buchung
+    # Startsaldo minus alles bis zum ersten Gehalt am 25.
+    first_month = [b["amount"] for b in demo_bookings(TODAY) if b["booking_date"] < date(2025, 11, 25)]
+    assert s.months[0].min_balance == demo_daten.OPENING_BALANCE + sum(first_month)
     assert [p.day for p in s.simple_forecast] == [date(2027, 1, 15), date(2027, 2, 15), date(2027, 3, 15)]
 
 
